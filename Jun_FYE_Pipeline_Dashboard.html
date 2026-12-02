@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>June FYE 2026 Tax Pipeline — Live Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* VOICE: calm tax-director monitor, same look as the Dec YE pipeline
+     IDEA: a filing register that tallies itself
+     PICTURE: stage progress bar + stage matrices
+     COLOUR and TYPE: slate header, white cards, 8 validated stage hues; Segoe UI
+     LAYOUT: header, toolbar, tabs, cards (max 1500px) */
+  :root{
+    color-scheme:light;
+    --panel:#ffffff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+    --brand:#3b4d66; --brand2:#3b4d66; --ok:#16a34a; --warn:#f59e0b; --bad:#dc2626;
+  }
+  *{box-sizing:border-box;min-width:0}
+  body{margin:0;font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:#f6f7f9;overflow-x:clip}
+  header{background:linear-gradient(120deg,#2b3a4f,#3b4d66);color:#fff;padding:18px 26px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+  header h1{margin:0;font-size:18px;font-weight:600;letter-spacing:.2px}
+  header .sub{font-size:12px;opacity:.85;margin-top:3px}
+  .deadlines{display:flex;gap:12px;flex-wrap:wrap}
+  .dl{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:8px 14px;text-align:center;min-width:140px}
+  .dl .lbl{font-size:10px;text-transform:uppercase;letter-spacing:.6px;opacity:.85}
+  .dl .val{font-size:22px;font-weight:700;line-height:1.1}
+  .dl .date{font-size:11px;opacity:.85}
+  .dl.crit .val{color:#fecaca}
+  .wrap{max-width:1500px;margin:0 auto;padding:18px}
+  .toolbar{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+  .toolbar select,.toolbar input[type=text]{padding:7px 9px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:#fff}
+  .toolbar label{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  .btn{padding:7px 12px;border:1px solid var(--line);background:#fff;border-radius:8px;font-size:13px;cursor:pointer;font-weight:600;color:var(--brand)}
+  .btn:hover{background:#f8fafc}
+  .btn.primary{background:var(--brand2);color:#fff;border-color:var(--brand2)}
+  .btn.warn{color:#b45309;border-color:#fde68a;background:#fffbeb}
+  .btn.add{background:#16a34a;color:#fff;border-color:#16a34a}
+  .btn:focus-visible,.tab:focus-visible,.ms-btn:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+  .spacer{flex:1}
+  .unsaved{display:none;font-size:12px;color:#b45309;font-weight:600}
+  .tabs{display:flex;gap:6px;margin:0 0 16px;flex-wrap:wrap}
+  .tab{padding:9px 16px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer}
+  .tab:hover{background:#f8fafc}
+  .tab.active{background:#3b4d66;color:#fff;border-color:#3b4d66}
+  .page[hidden]{display:none}
+  .pagehead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .pgttl{margin:0;font-size:17px;color:#2b3a4f;font-weight:600}
+  .pgsub{font-size:12px;color:var(--muted);margin-top:3px}
+  .recon{font-size:12px;font-weight:600;padding:5px 12px;border-radius:20px;cursor:default;white-space:pre-line}
+  .recon.ok{background:#dcfce7;color:#166534}
+  .recon.bad{background:#fef3c7;color:#92400e}
+  .metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:16px}
+  .metric{background:#fff;border:1px solid var(--line);border-radius:12px;padding:15px 16px}
+  .metric .mv{font-size:23px;font-weight:600;color:#1f2937;line-height:1.1;white-space:nowrap}
+  .metric .ml{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:5px}
+  .metric .ms2{font-size:11px;color:#94a3b8;margin-top:2px}
+  .card{background:#fff;border:1px solid #e7ebf0;border-radius:12px;padding:16px;margin-bottom:16px}
+  .card h3{margin:0 0 12px;font-size:13px;color:#3b4d66;font-weight:600}
+  .card h3 small{font-weight:400}
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .grid2 .card{margin-bottom:16px}
+  .progress-outer{height:18px;background:#eef2f7;border-radius:14px;overflow:hidden;display:flex;gap:2px}
+  .progress-outer span{display:block;height:100%}
+  .legend,.stagekey{display:flex;flex-wrap:wrap;gap:10px 14px;margin-top:10px;font-size:11px;color:var(--muted)}
+  .stagekey{margin:0 0 10px}
+  .legend i,.stagekey i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+  .tblbox{overflow-x:auto}
+  .mtbl{width:100%;border-collapse:collapse;font-size:12.5px}
+  .mtbl th,.mtbl td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  .mtbl th{background:#f8fafc;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.3px}
+  .mtbl .right{text-align:right}
+  .mtbl tr.totrow td{font-weight:700;background:#f1f4f8;border-top:2px solid var(--line)}
+  .mtbl td.b{font-weight:600}
+  .mtbl th .hd{display:inline-block;min-width:18px;border-bottom:3px solid;border-radius:1px;padding-bottom:1px;font-weight:700}
+  .mtbl td.neg{color:var(--bad)}
+  .mtbl tr.wknow{background:#eff6ff}
+  .wkcell{text-align:center}
+  .scoperow{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  .scopelbl{font-size:12px;color:var(--muted);font-weight:600}
+  .hint,.muted{font-size:11px;color:var(--muted)}
+  td .muted{font-size:inherit}
+  /* register */
+  table#tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+  #tbl th,#tbl td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  #tbl th{position:sticky;top:0;z-index:2;background:#f8fafc;cursor:pointer;font-size:11px;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);white-space:nowrap}
+  #tbl th.nosort{cursor:default}
+  #tbl .right{text-align:right}
+  .tablewrap{max-height:600px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+  td select,td input[type=date]{border:1px solid var(--line);border-radius:6px;padding:4px;font-size:12px;font-family:inherit;max-width:150px;background:#fff}
+  td select.taxsel{font-weight:600}
+  td input.nameinp{border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:12px;font-family:inherit;width:120px}
+  td input.nameinp:focus{outline:2px solid #2563eb}
+  td.ed{cursor:text}
+  td.ed:focus{outline:2px solid #2563eb;background:#eff6ff;border-radius:4px}
+  td.stage-cell{white-space:nowrap;font-weight:600}
+  td.nw{white-space:nowrap}
+  td.actions{white-space:nowrap}
+  tr.newrow{background:#f0fdf4}
+  tr.unlocked{background:#fffbeb}
+  .sdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+  .rowbtn{border:1px solid var(--line);background:#fff;border-radius:6px;padding:2px 7px;cursor:pointer;font-size:13px;margin-right:3px;line-height:1}
+  .rowbtn.del:hover{background:#fee2e2;border-color:#fecaca}
+  .rowbtn.edit:hover{background:#eff6ff;border-color:#bfdbfe}
+  tr.unlocked .rowbtn.edit{background:#fde68a;border-color:#f59e0b}
+  .tag{font-size:10px;padding:1px 6px;border-radius:4px;background:#eef2f7;color:#475569;margin-left:4px}
+  .filterbar{margin:10px 0;border-radius:10px}
+  .scrolltop{overflow-x:auto;overflow-y:hidden;height:14px;margin:0 0 2px;border-radius:8px}
+  .scrolltop div{height:1px}
+  .ms{position:relative;display:inline-block}
+  .ms-btn{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:13px;cursor:pointer;min-width:118px;text-align:left;color:var(--ink)}
+  .ms-btn.active{border-color:#2563eb;color:#2563eb;font-weight:600}
+  .ms-panel{position:absolute;z-index:40;top:112%;left:0;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 26px rgba(15,23,42,.16);padding:8px;max-height:300px;overflow:auto;min-width:200px;display:none}
+  .ms.open .ms-panel{display:block}
+  .ms-panel label{display:flex;gap:6px;align-items:center;font-size:12px;padding:3px 4px;white-space:nowrap;color:var(--ink)}
+  .ms-panel label:hover{background:#f1f5f9;border-radius:4px}
+  .ms-actions{display:flex;gap:14px;border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:6px}
+  .ms-actions a{font-size:11px;color:#2563eb;cursor:pointer;text-decoration:underline}
+  .alist{list-style:none;margin:0;padding:0;font-size:12.5px;max-height:360px;overflow:auto;columns:2 520px;column-gap:28px}
+  .alist li{break-inside:avoid}
+  .alist li{display:flex;justify-content:space-between;gap:10px;padding:6px 2px;border-bottom:1px solid var(--line)}
+  .alist li span:last-child{color:var(--muted);white-space:nowrap;font-size:11.5px}
+  .abig{font-size:22px;font-weight:600;color:#1f2937}
+  /* modal */
+  .modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:1000;padding:16px}
+  .modal.open{display:flex}
+  .mbox{background:#fff;border-radius:14px;padding:20px;width:min(560px,100%);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+  .mbox h4{margin:0 0 8px;font-size:15px;color:#2b3a4f}
+  .mbox p{margin:0 0 14px;font-size:13px;color:#475569}
+  .mbox textarea{width:100%;height:220px;font:11px/1.4 Consolas,monospace;border:1px solid var(--line);border-radius:8px;padding:8px}
+  .mact{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+  footer{max-width:1500px;margin:0 auto;padding:6px 18px 30px;color:#94a3b8;font-size:11px}
+  body.present .toolbar:not(.filterbar),body.present .filterbar,body.present .tablewrap,body.present .scrolltop,body.present footer,body.present .card h3 small{display:none}
+  body.present .metric .mv{font-size:30px}
+  @media print{.toolbar,.tablewrap,.btn{display:none!important}body{background:#fff}}
+  @media(max-width:1100px){.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  @media(max-width:600px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}header{padding:14px 16px}.wrap{padding:12px}}
+
+  /* ===== energetic + elegant theme ===== */
+  :root{--ink:#101828;--muted:#667085;--line:#eaecf0;--accent:#2563eb;--bg:#f3f5fa}
+  body{font-family:"Plus Jakarta Sans","Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);font-feature-settings:"tnum" 1;-webkit-font-smoothing:antialiased}
+  header{position:relative;background:radial-gradient(900px 300px at 85% -40%,rgba(37,99,235,.45),transparent 60%),radial-gradient(700px 260px at 10% 140%,rgba(0,184,148,.28),transparent 60%),linear-gradient(120deg,#0b1220,#16233b 60%,#1a2c4a);padding:26px clamp(16px,3vw,36px) 30px;gap:18px}
+  header h1{font-size:clamp(20px,2.3vw,28px);font-weight:800;letter-spacing:-.02em;line-height:1.1}
+  header .eyebrow{font-size:12px;font-weight:600;color:#8fb3ff;margin-bottom:6px}
+  header .sub{font-size:13px;opacity:.8;margin-top:6px}
+  .hstripe{position:absolute;left:0;right:0;bottom:0;height:5px;display:flex}
+  .hstripe span{height:100%;transition:width .6s ease}
+  .dl{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:12px 18px;min-width:168px;text-align:left;backdrop-filter:blur(6px)}
+  .dl .lbl{font-size:11px;font-weight:600;letter-spacing:.02em;text-transform:none;opacity:.75}
+  .dl .val{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:2px 0}
+  .dl .date{font-size:12px;opacity:.75}
+  .dl .meter{height:4px;border-radius:4px;background:rgba(255,255,255,.15);margin-top:8px;overflow:hidden}
+  .dl .meter i{display:block;height:100%;background:linear-gradient(90deg,#00b894,#f2a600,#ec4647);border-radius:4px}
+  .dl.crit .val{color:#ffb4b4}
+  .wrap{padding:22px clamp(12px,2.4vw,28px)}
+  .toolbar{border-radius:16px;border-color:var(--line);box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .btn{border-radius:10px;font-weight:600;color:var(--ink);transition:transform .12s ease,box-shadow .12s ease,background .12s}
+  .btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px -4px rgba(16,24,40,.18)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.add{background:#12b76a;border-color:#12b76a;color:#fff}
+  .btn.warn{color:#b54708;border-color:#fedf89;background:#fffaeb}
+  .tabs{display:inline-flex;background:#fff;border:1px solid var(--line);border-radius:14px;padding:5px;gap:4px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .tab{border:0;border-radius:10px;padding:9px 18px;color:var(--muted);background:transparent}
+  .tab:hover{background:#f2f4f7;color:var(--ink)}
+  .tab.active{background:var(--ink);color:#fff;box-shadow:0 6px 16px -6px rgba(16,24,40,.5)}
+  .pgttl{font-size:22px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
+  .pgsub{font-size:13px}
+  .card{border:1px solid var(--line);border-radius:18px;padding:20px 22px;box-shadow:0 1px 2px rgba(16,24,40,.04),0 12px 32px -18px rgba(16,24,40,.18)}
+  .card h3{font-size:15px;font-weight:700;color:var(--ink);letter-spacing:-.01em;margin-bottom:14px}
+  .recon{padding:6px 14px;font-size:12.5px}
+  /* hero */
+  .hero{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:28px;align-items:center}
+  .ringbox{position:relative;aspect-ratio:1;max-width:280px;width:100%;margin:auto}
+  .ringbox svg{width:100%;height:100%;display:block;transform:rotate(-90deg)}
+  .ringbox circle.seg{transition:stroke-dasharray .9s cubic-bezier(.2,.8,.2,1),stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
+  .ringc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  .ringv{font-size:clamp(34px,4vw,48px);font-weight:800;letter-spacing:-.03em;line-height:1;color:var(--ink)}
+  .ringl{font-size:13px;font-weight:600;color:var(--muted);margin-top:4px}
+  .rings{font-size:12px;color:#98a2b3;margin-top:2px}
+  .metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 16px}
+  .metric{position:relative;border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:linear-gradient(180deg,#fff,#fbfcfe);transition:transform .15s ease,box-shadow .15s ease}
+  .metric:hover{transform:translateY(-2px);box-shadow:0 10px 24px -14px rgba(16,24,40,.35)}
+  .metric .mv{font-size:28px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
+  .metric .ml{font-size:12.5px;font-weight:600;text-transform:none;letter-spacing:0;color:#344054;margin-top:4px;display:flex;align-items:center;gap:7px}
+  .metric .ml i{width:9px;height:9px;border-radius:50%;flex:none}
+  .metric .ms2{font-size:12px;color:#98a2b3}
+  .metric .mbar{height:4px;border-radius:4px;background:#f2f4f7;margin-top:10px;overflow:hidden}
+  .metric .mbar b{display:block;height:100%;border-radius:4px}
+  .progress-outer{height:14px;background:#f2f4f7;border-radius:10px}
+  .progress-outer span:first-child{border-radius:10px 0 0 10px}.progress-outer span:last-child{border-radius:0 10px 10px 0}
+  .legend,.stagekey{font-size:12px;color:#475467;gap:8px 16px}
+  /* matrices */
+  .mtbl{font-size:13px;border-collapse:separate;border-spacing:0}
+  .mtbl th{background:transparent;color:#667085;font-size:11.5px;font-weight:600;text-transform:none;letter-spacing:0;border-bottom:1px solid var(--line);padding:8px 10px}
+  .mtbl td{padding:8px 10px;border-bottom:1px solid #f2f4f7}
+  .mtbl td.hc{border-radius:8px;font-weight:600;border-bottom:2px solid #fff;border-left:2px solid #fff}
+  .mtbl tbody tr:hover td:first-child{color:var(--accent)}
+  .mtbl tr.totrow td{background:#f8f9fc;border-top:1px solid var(--line);font-weight:800}
+  .mtbl th .hd{border-bottom-width:3px;padding-bottom:3px;font-weight:700;color:#344054}
+  .pf{display:inline-flex;align-items:center;gap:8px;justify-content:flex-end}
+  .pf i{display:inline-block;width:46px;height:6px;border-radius:6px;background:#f2f4f7;overflow:hidden;position:relative}
+  .pf i b{position:absolute;inset:0 auto 0 0;background:#008a17;border-radius:6px}
+  /* register */
+  .tablewrap{border-radius:16px;border-color:var(--line)}
+  #tbl th{background:#f8f9fc;font-size:11.5px;font-weight:600;text-transform:none;letter-spacing:0;color:#667085}
+  #tbl td{font-size:13px;border-bottom-color:#f2f4f7}
+  #tbl tbody tr:hover{background:#f8faff}
+  .spill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font-size:12px;font-weight:700;color:#1d2939;border:1px solid}
+  .spill .sdot{margin:0}
+  td select,td input[type=date],td input.nameinp{border-radius:8px;border-color:#d0d5dd;padding:5px 7px}
+  .ms-btn{border-radius:10px}
+  .mbox{border-radius:18px}
+  td.lockc{color:#475467;background:#f9fafb}
+  .dpill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
+  .dpill.run{background:#6a4ce21a;color:#4a32b8;border:1px solid #6a4ce255}
+  .dpill.done{background:#257de01a;color:#1b5fae;border:1px solid #257de055}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+  @media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}.ringbox{max-width:220px}}
+  @media(max-width:600px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.tabs{display:flex;overflow-x:auto}}
+  /* CCTaxLab sign-in gate + account chip */
+  #gate{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(900px 400px at 80% -10%,rgba(37,99,235,.45),transparent 60%),radial-gradient(700px 300px at 10% 110%,rgba(0,184,148,.25),transparent 60%),linear-gradient(120deg,#0b1220,#16233b 60%,#1a2c4a)}
+  #gate[hidden]{display:none}
+  .gbox{background:#fff;border-radius:20px;padding:32px 30px;width:min(420px,100%);text-align:center;box-shadow:0 30px 80px -20px rgba(0,0,0,.5)}
+  .gbox .gstripe{display:flex;height:5px;border-radius:5px;overflow:hidden;margin:0 auto 20px;width:120px}
+  .gbox .gstripe i{flex:1}
+  .gbox h2{margin:0 0 8px;font-size:21px;font-weight:800;letter-spacing:-.02em;color:#101828}
+  .gbox p{margin:0 0 18px;font-size:14px;line-height:1.55;color:#475467}
+  .gbox .gerr{color:#b42318;font-size:13px;min-height:0}
+  .gbox .gmeta{font-size:12.5px;color:#98a2b3;margin:-6px 0 16px}
+  .gbox .gact{display:flex;flex-direction:column;gap:8px}
+  .gbox .btn{display:block;text-decoration:none;padding:11px 14px;font-size:14px}
+  .gspin{width:28px;height:28px;border-radius:50%;border:3px solid #e4e7ec;border-top-color:#2563eb;margin:4px auto 14px;animation:gsp 0.9s linear infinite}
+  @keyframes gsp{to{transform:rotate(360deg)}}
+  .acct{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#475467}
+  .acct b{color:#101828;font-weight:700}
+  .role{padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:#eef4ff;color:#2048b8;border:1px solid #c7d7fe}
+  .role.admin{background:#fef3f2;color:#b42318;border-color:#fecdca}
+  .acct a{color:#2563eb;font-weight:600;text-decoration:none;cursor:pointer}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+  window.PIPE_CONFIG = {
+    // CCTaxLab portal: staff sign in there; same address (clowws-byte.github.io), so the sign-in is shared
+    portalUrl: 'https://clowws-byte.github.io/cctaxlab/',
+    cctUrl: 'https://orszbsqshrzhjgtlihzc.supabase.co',
+    cctKey: 'sb_publishable_by4wqCu53U9son8u0kp1qA_Uij0ysHW'
+  };
+</script>
+</head>
+<body>
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gTitle"><div class="gbox">
+  <div class="gstripe"><i style="background:#ec4647"></i><i style="background:#f2a600"></i><i style="background:#6a4ce2"></i><i style="background:#ee7fac"></i><i style="background:#257de0"></i><i style="background:#008a17"></i><i style="background:#00b894"></i><i style="background:#f47230"></i></div>
+  <div id="gBody"><div class="gspin"></div><h2 id="gTitle">June FYE 2026 Pipeline</h2><p>Checking your CCTaxLab sign-in…</p></div>
+</div></div>
+<header>
+  <div>
+    <div class="eyebrow">Tax team · Live monitor</div>
+    <h1>June FYE 2026 — Tax Computation &amp; Filing Pipeline</h1>
+    <div class="sub">Today: <span id="today"></span> &nbsp;•&nbsp; <span id="scopeNote"></span></div>
+  </div>
+  <div class="deadlines">
+    <div class="dl" id="dlInternal"><div class="lbl">Internal Target</div><div class="val" id="ciDays">–</div><div class="date" id="ciDate"></div><div class="meter"><i id="ciMeter"></i></div></div>
+    <div class="dl" id="dlStat"><div class="lbl">Statutory Deadline</div><div class="val" id="csDays">–</div><div class="date" id="csDate"></div><div class="meter"><i id="csMeter"></i></div></div>
+  </div>
+  <div class="hstripe" id="hStripe"></div>
+</header>
+
+<div class="wrap">
+  <div class="toolbar">
+    <button class="btn add" id="btnAdd">+ Add client</button>
+    <button class="btn primary" id="btnSave">Save</button>
+    <button class="btn" id="btnExport">Export Excel</button>
+    <label class="btn" style="margin:0">Import Excel<input type="file" id="fileImport" accept=".xlsx,.csv" style="display:none"></label>
+    <button class="btn" id="btnPresent">Present</button>
+    <button class="btn warn" id="btnReset">Reload</button>
+    <span class="spacer"></span>
+    <span class="unsaved" id="unsaved">● Unsaved changes</span>
+    <span class="hint" id="sync" style="font-weight:600"></span>
+    <span class="acct" id="acct" hidden></span>
+  </div>
+
+  <nav class="tabs">
+    <button class="tab active" data-page="dash">📊 Pipeline Dashboard</button>
+    <button class="tab" data-page="team">👥 Team Monitor</button>
+    <button class="tab" data-page="reg">📋 Case Register</button>
+  </nav>
+
+  <section id="page-dash" class="page">
+    <div class="pagehead"><div><h2 class="pgttl">Pipeline Dashboard</h2><div class="pgsub">All <span id="ddTotal">0</span> cases · pipeline stage by client status and audit status (ProB)</div></div><span class="recon" id="reconDash"></span></div>
+    <div class="card">
+      <div class="hero">
+        <div class="ringbox"><svg id="ring" viewBox="0 0 200 200" role="img" aria-label="Cases by pipeline stage"></svg>
+          <div class="ringc"><div class="ringv" id="ringPct">0%</div><div class="ringl">filed</div><div class="rings" id="ringSub"></div></div></div>
+        <div>
+          <div class="metrics" id="metrics"></div>
+          <div class="progress-outer" id="progBar"></div>
+          <div class="legend" id="progLegend"></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Pipeline stage by client status</h3>
+      <div class="stagekey sk"></div>
+      <div class="tblbox" id="statusMatrix"></div>
+    </div>
+    <div class="card">
+      <h3>Pipeline stage by audit status (ProB) <small class="muted">— tax work follows the audited accounts</small></h3>
+      <div class="tblbox" id="auditMatrix"></div>
+    </div>
+  </section>
+
+  <section id="page-team" class="page" hidden>
+    <div class="pagehead"><div><h2 class="pgttl">Team Monitor</h2><div class="pgsub">Pipeline status per reviewer · <span id="tmScopeNote"></span></div></div><span class="recon" id="reconTeam"></span></div>
+    <div class="card">
+      <div class="scoperow"><label class="scopelbl">Client status view</label><div id="msTeamScope"></div><span class="muted">select one or more — defaults to Active &amp; Backlog</span></div>
+      <div class="stagekey sk"></div>
+      <h3>By reviewer</h3>
+      <div class="tblbox" id="teamMatrix"></div>
+    </div>
+  </section>
+
+
+  <section id="page-reg" class="page" hidden>
+  <div class="card">
+    <h3>Case register <small class="muted">— Reviewer, PIC, Tax Status and the three dates can be updated directly; click ✏️ to unlock other fields. Pipeline Stage follows Tax Status. Showing <span id="rowCount">0</span> cases.</small></h3>
+    <div class="toolbar filterbar">
+      <div id="msRev"></div>
+      <div id="msPic"></div>
+      <div id="msStage"></div>
+      <div id="msStatus"></div>
+      <div id="msDiff"></div>
+      <label><input type="checkbox" id="fOpen"> Not yet filed only</label>
+      <input type="text" id="fSearch" placeholder="Search client / CRM / group / PIC…" style="min-width:220px">
+    </div>
+    <div class="scrolltop" id="scrollTop"><div id="scrollTopInner"></div></div>
+    <div class="tablewrap">
+      <table id="tbl">
+        <thead><tr>
+          <th data-k="no" class="right">No.</th>
+          <th data-k="crm">CRM</th>
+          <th data-k="name" style="min-width:240px">Client</th>
+          <th data-k="reviewer">Reviewer</th>
+          <th data-k="pic">PIC</th>
+          <th data-k="tax">Tax Status</th>
+          <th data-k="stageNo">Pipeline Stage</th>
+          <th data-k="wipDate">WIP Start</th>
+          <th data-k="wipDays" class="right">Days WIP → Draft Sent</th>
+          <th data-k="taxDate">Tax Submission</th>
+          <th data-k="mitrsDate">MITRS Submission</th>
+          <th data-k="eotDate">EOT Date</th>
+          <th data-k="cstatus">Client Status</th>
+          <th data-k="backlog">Backlog Yr</th>
+          <th data-k="diff">Difficulty</th>
+          <th data-k="group">Group</th>
+          <th data-k="auditor">Auditor In Charge</th>
+          <th data-k="audit">Audit Status (ProB)</th>
+          <th data-k="accRec">Acc. Received</th>
+          <th data-k="fees" class="right">2025 Form C Fee</th>
+          <th class="nosort">Actions</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="hint" style="margin-top:8px">Reviewer and PIC: pick a name or type a new one, then click <b>Save</b> — the new name is kept in the list and filters. Changes are shared with the whole team when you click <b>Save</b>; only CCTaxLab admins can delete clients. Choosing <b>WIP</b> records today as the WIP start date and the day count runs until the case is moved to <b>Draft Sent</b> (moving back before WIP resets it). Difficulty, Group, Auditor In Charge, Audit Status and Acc. Received are read-only (from the master / ProB). Choosing <b>Submitted</b> or <b>MITRS Submitted</b> fills today's date in the matching date column if it is blank; you can change it. Audit fields come from ProB and stay read-only unless the row is unlocked.</div>
+  </div>
+  </section>
+</div>
+<footer>Source: Final_HQ_June FYE_2026.xlsx (Sheet2, 164 clients). Original Tax Status "OUTSTANDING" is shown as Nth Received; "REVIEW" as In Review. Cases are stored in CCTaxLab (Supabase) and shared by the whole team; only approved CCTaxLab staff can open them. Export Excel gives the same layout as the master workbook (Sheet2, same 20 columns); Import Excel updates clients by CRM.</footer>
+
+<datalist id="dlReviewer"></datalist><datalist id="dlPic"></datalist>
+<div class="modal" id="modal"><div class="mbox">
+  <h4 id="mTitle"></h4><p id="mMsg"></p>
+  <textarea id="mText" readonly hidden></textarea>
+  <div class="mact" id="mAct"></div>
+</div></div>
+
+<script>
+{
+const DEFAULT_DATA = [];   // cases load from CCTaxLab (table jun_fye_cases) after sign-in
+
+const STAGES = [
+  {no:1,label:"Nth Received",hex:"#ec4647"},
+  {no:2,label:"Not Yet Start",hex:"#f2a600"},
+  {no:3,label:"WIP",hex:"#6a4ce2"},
+  {no:4,label:"In Review",hex:"#ee7fac"},
+  {no:5,label:"Draft Sent",hex:"#257de0"},
+  {no:6,label:"Submitted",hex:"#008a17"},
+  {no:7,label:"MITRS Submitted",hex:"#00b894"},
+  {no:8,label:"EOT",hex:"#f47230"},
+];
+const UNSET_HEX="#94a3b8";
+const FILED=[6,7];
+const stageByNo=Object.fromEntries(STAGES.map(s=>[s.no,s]));
+const TAX_OPTIONS=STAGES.map(s=>s.label);
+const TAX_TO_STAGE=Object.fromEntries(STAGES.map(s=>[s.label,s.no]));
+const REVIEWERS=["Kingsley","Wen Zhe / Ivy","TP"];
+const CSTATUS_OPTS=["ACTIVE","BACKLOG","TO TERMINATE","TERMINATED","STRIKE-OFF","DISSOLVED","TRANSFERRED","WINDING UP"];
+const DIFFS=["Easy","Moderate","Difficult","Complex"];
+const AUDIT_OPTS=["01. Account Not Received","02. Not Yet Start","03. WIP","04. Manager Review","05. Partner review","06. Final Draft Report"];
+const NUMFIELDS=["fees"];
+const DATEFIELDS=["taxDate","mitrsDate","eotDate","accRec"];
+const KEY="junfye2026_pipeline_v1", NKEY="junfye2026_names_v1";
+const INTERNAL=new Date(2027,1,15), STATUTORY=new Date(2027,1,28);
+
+const $=id=>document.getElementById(id);
+const esc=v=>(v==null?'':String(v)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const fmt=n=>(+n||0).toLocaleString('en-MY');
+const iso=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');};
+const dmy=s=>{if(!s)return '';const d=new Date(s+'T00:00:00');return isNaN(d)?s:d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'2-digit'});};
+const isFiled=r=>FILED.includes(r.stageNo);
+let store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}},del(k){try{localStorage.removeItem(k);}catch(e){}}};
+
+let data=load();
+let IS_ADMIN=false;   // set from CCTaxLab (portal_profiles.is_admin) after sign-in
+
+function load(){return [];}
+function normalize(arr){
+  arr.forEach((r,i)=>{
+    if(!r._id)r._id='r'+(i+1)+'_'+Math.random().toString(36).slice(2,6);
+    if(r.isNew===undefined)r.isNew=false;
+    ['picFill','wipDate','draftDate','crm','name','group','cstatus','backlog','diff','reviewer','pic','tax','taxDate','mitrsDate','eotDate','audit','accRec','auditor','branch','amgr','apic'].forEach(k=>{r[k]=r[k]==null?'':String(r[k]);});
+    r.cstatus=r.cstatus.toUpperCase().trim();
+    NUMFIELDS.forEach(k=>{r[k]=r[k]===''||r[k]==null?'':(+String(r[k]).replace(/,/g,'')||0);});
+    r.no=r.no===''||r.no==null?'':+r.no||r.no;
+    deriveStage(r);
+  });
+  return arr;
+}
+function deriveStage(r){const no=TAX_TO_STAGE[r.tax]||0;r.stageNo=no;r.stage=no?stageByNo[no].label:'Not set';}
+const DB_MAP={_id:'uid',no:'no',crm:'crm',name:'name',group:'grp',cstatus:'cstatus',backlog:'backlog',diff:'diff',reviewer:'reviewer',pic:'pic',picFill:'pic_fill',tax:'tax',
+  taxDate:'tax_date',mitrsDate:'mitrs_date',eotDate:'eot_date',wipDate:'wip_date',draftDate:'draft_date',audit:'audit',accRec:'acc_rec',auditor:'auditor',branch:'branch',amgr:'amgr',apic:'apic',fees:'fees'};
+const DB_DATES=['taxDate','mitrsDate','eotDate','wipDate','draftDate','accRec'];
+function dbToApp(row){const r={};for(const k in DB_MAP){const v=row[DB_MAP[k]];r[k]=v==null?'':v;}r.fees=row.fees==null?'':+row.fees;r.no=row.no==null?'':row.no;return r;}
+function appToDb(r){const o={};for(const k in DB_MAP){let v=r[k];
+  if(DB_DATES.includes(k))v=v?String(v).slice(0,10):null;
+  else if(k==='fees')v=v===''||v==null?null:+v;
+  else if(k==='no')v=v===''||v==null||isNaN(+v)?null:+v;
+  else v=v==null?'':String(v);
+  o[DB_MAP[k]]=v;}return o;}
+let deletedIds=[],saving=false;
+const newId=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+function touch(r){r._dirty=true;markUnsaved();}
+async function cloudLoad(){
+  if(!sb)return;
+  setSync('Loading…');
+  const {data:rows,error}=await sb.from('jun_fye_cases').select('*').order('no',{ascending:true,nullsFirst:false});
+  if(error){setSync('Load failed',true);modal({title:'Could not load cases',msg:error.message,buttons:[{t:'OK'}]});return;}
+  data=normalize(rows.map(dbToApp));deletedIds=[];
+  initFilters();render();markSaved();setSync('Synced · '+rows.length+' cases');
+}
+async function save(){
+  if(saving||!sb)return;
+  const dirty=data.filter(r=>r._dirty),dels=IS_ADMIN?deletedIds.slice():[];
+  if(!dirty.length&&!dels.length){markSaved();return;}
+  saving=true;setSync('Saving…');
+  try{
+    if(dirty.length){const {error}=await sb.from('jun_fye_cases').upsert(dirty.map(appToDb),{onConflict:'uid'});if(error)throw error;}
+    if(dels.length){const {data:gone,error}=await sb.from('jun_fye_cases').delete().in('uid',dels).select('uid');if(error)throw error;
+      if((gone||[]).length<dels.length)throw new Error('Only CCTaxLab admins can delete clients.');}
+    dirty.forEach(r=>{r._dirty=false;r.isNew=false;});deletedIds=deletedIds.filter(u=>!dels.includes(u));
+    store.set(NKEY,JSON.stringify({reviewer:nameList('reviewer'),pic:nameList('pic')}));
+    initFilters();render();markSaved();setSync('Saved ✓ '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}));
+  }catch(e){setSync('Save failed',true);modal({title:'Save failed',msg:(e&&e.message)||String(e),buttons:[{t:'OK'}]});}
+  finally{saving=false;}
+}
+function setSync(txt,bad){const el=$('sync');if(el){el.textContent=txt;el.style.color=bad?'#b42318':'#067647';}}
+function markUnsaved(){$('unsaved').style.display='inline';}
+function markSaved(){$('unsaved').style.display='none';}
+function savedNames(){try{return JSON.parse(store.get(NKEY))||{};}catch(e){return {};}}
+function nameList(k){const s=new Set(k==='reviewer'?REVIEWERS:[]);(savedNames()[k]||[]).forEach(v=>s.add(v));uniq(k).forEach(v=>s.add(v));return [...s].sort((a,b)=>a.localeCompare(b));}
+function fillNameLists(){$('dlReviewer').innerHTML=nameList('reviewer').map(v=>`<option value="${esc(v)}">`).join('');$('dlPic').innerHTML=nameList('pic').map(v=>`<option value="${esc(v)}">`).join('');}
+function uniq(k){return [...new Set(data.map(r=>r[k]).filter(x=>x!==''&&x!=null))].sort();}
+function unionList(base,k){const s=new Set(base);uniq(k).forEach(v=>s.add(v));return [...s];}
+function workdays(from,to){let d=new Date(from),n=0;d.setHours(0,0,0,0);to=new Date(to);to.setHours(0,0,0,0);while(d<=to){const w=d.getDay();if(w&&w!==6)n++;d.setDate(d.getDate()+1);}return n;}
+
+/* ---------- modal (replaces alert/confirm, which embedded viewers block) ---------- */
+function modal({title,msg,text,buttons}){
+  $('mTitle').textContent=title;$('mMsg').textContent=msg||'';
+  const ta=$('mText');ta.hidden=text==null;ta.value=text||'';
+  $('mAct').innerHTML='';
+  buttons.forEach(b=>{const el=document.createElement('button');el.className='btn '+(b.cls||'');el.textContent=b.t;el.onclick=()=>{if(b.keep){b.fn&&b.fn(el);return;}closeModal();b.fn&&b.fn();};$('mAct').appendChild(el);});
+  $('modal').classList.add('open');
+}
+function closeModal(){$('modal').classList.remove('open');}
+function ask(title,msg,okText,fn){modal({title,msg,buttons:[{t:'Cancel'},{t:okText,cls:'primary',fn}]});}
+$('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+
+/* ---------- filters ---------- */
+const filterState={reviewer:new Set(),pic:new Set(),stage:new Set(),cstatus:new Set(),diff:new Set()};
+function filtered(){
+  const q=$('fSearch').value.toLowerCase().trim(),open=$('fOpen').checked,fs=filterState;
+  return data.filter(r=>{
+    if(fs.reviewer.size&&!fs.reviewer.has(r.reviewer))return false;
+    if(fs.pic.size&&!fs.pic.has(r.pic))return false;
+    if(fs.stage.size&&!fs.stage.has(String(r.stageNo)))return false;
+    if(fs.cstatus.size&&!fs.cstatus.has(r.cstatus))return false;
+    if(fs.diff.size&&!fs.diff.has(r.diff))return false;
+    if(open&&isFiled(r))return false;
+    if(q){const blob=(r.name+' '+r.crm+' '+r.group+' '+r.pic+' '+r.reviewer).toLowerCase();if(!blob.includes(q))return false;}
+    return true;
+  });
+}
+function makeMS(id,label,opts,set,cb){
+  const el=$(id);el.className='ms';
+  el.innerHTML=`<button type="button" class="ms-btn"></button><div class="ms-panel"><div class="ms-actions"><a data-act="all">Select all</a><a data-act="clear">Clear</a></div><div class="ms-list">`+
+    opts.map(o=>`<label><input type="checkbox" value="${esc(String(o.v))}" ${set.has(String(o.v))?'checked':''}> ${esc(o.t)}</label>`).join('')+`</div></div>`;
+  const btn=el.querySelector('.ms-btn'),panel=el.querySelector('.ms-panel');
+  const upd=()=>{btn.textContent=label+': '+(set.size?set.size+' selected':'All');btn.classList.toggle('active',set.size>0);};
+  upd();
+  btn.onclick=ev=>{ev.stopPropagation();document.querySelectorAll('.ms.open').forEach(m=>{if(m!==el)m.classList.remove('open');});el.classList.toggle('open');};
+  panel.onclick=ev=>ev.stopPropagation();
+  panel.querySelectorAll('input').forEach(x=>x.onchange=()=>{x.checked?set.add(x.value):set.delete(x.value);upd();cb();});
+  panel.querySelectorAll('.ms-actions a').forEach(a=>a.onclick=()=>{const bx=panel.querySelectorAll('input');if(a.dataset.act==='all'){bx.forEach(x=>{x.checked=true;set.add(x.value);});}else{bx.forEach(x=>x.checked=false);set.clear();}upd();cb();});
+}
+const teamScope=new Set(["ACTIVE","BACKLOG"]);
+function initFilters(){
+  fillNameLists();
+  makeMS('msRev','Reviewer',nameList('reviewer').map(v=>({v,t:v})),filterState.reviewer,renderRegister);
+  makeMS('msPic','PIC',nameList('pic').map(v=>({v,t:v})),filterState.pic,renderRegister);
+  makeMS('msStage','Stage',[...STAGES.map(s=>({v:s.no,t:s.no+' '+s.label})),{v:0,t:'Not set'}],filterState.stage,renderRegister);
+  makeMS('msStatus','Client status',unionList(['ACTIVE','BACKLOG'],'cstatus').map(v=>({v,t:v})),filterState.cstatus,renderRegister);
+  makeMS('msDiff','Difficulty',unionList(DIFFS,'diff').map(v=>({v,t:v})),filterState.diff,renderRegister);
+  makeMS('msTeamScope','Status',unionList(CSTATUS_OPTS,'cstatus').map(v=>({v,t:v})),teamScope,renderTeam);
+}
+
+/* ---------- shared matrix ---------- */
+const COLS=[...STAGES.map(s=>s.no),0];
+function stageCnt(rows){const c={};COLS.forEach(n=>c[n]=0);rows.forEach(r=>{c[stageByNo[r.stageNo]?r.stageNo:0]++;});return c;}
+function stageKeyHtml(){return STAGES.map(s=>`<span><i style="background:${s.hex}"></i>${s.no} ${s.label}</span>`).join('')+`<span><i style="background:${UNSET_HEX}"></i>Not set</span>`;}
+function matrixTable(headLabel,groups,getRows,labelFn){
+  const tot={total:0};COLS.forEach(n=>tot[n]=0);
+  const mx=Math.max(1,...groups.flatMap(g=>{const c=stageCnt(getRows(g));return COLS.map(n=>c[n]);}));
+  const heat=(n,v)=>{if(!v)return '<td class="right"></td>';const hex=stageByNo[n]?stageByNo[n].hex:UNSET_HEX;const a=Math.round(255*(.10+.50*v/mx)).toString(16).padStart(2,'0');return `<td class="right hc" style="background:${hex}${a}">${v}</td>`;};
+  const pfc=(f,t)=>{const p=t?Math.round(f/t*100):0;return `<td class="right"><span class="pf"><i><b style="width:${p}%"></b></i>${p}%</span></td>`;};
+  const body=groups.map(g=>{
+    const sr=getRows(g),c=stageCnt(sr),t=sr.length,f=FILED.reduce((a,n)=>a+c[n],0);
+    COLS.forEach(n=>tot[n]+=c[n]);tot.total+=t;
+    return `<tr><td>${labelFn?labelFn(g):esc(g)}</td><td class="right b">${t}</td>`+COLS.map(n=>heat(n,c[n])).join('')+pfc(f,t)+'</tr>';
+  }).join('');
+  const head=`<tr><th>${headLabel}</th><th class="right">Total</th>`+STAGES.map(s=>`<th class="right"><span class="hd" style="border-color:${s.hex}">${s.label}</span></th>`).join('')+`<th class="right"><span class="hd" style="border-color:${UNSET_HEX}">Not set</span></th><th class="right">% Filed</th></tr>`;
+  const tf=FILED.reduce((a,n)=>a+tot[n],0);
+  const totrow=`<tr class="totrow"><td>TOTAL</td><td class="right">${tot.total}</td>`+COLS.map(n=>`<td class="right">${tot[n]}</td>`).join('')+`<td class="right">${tot.total?Math.round(tf/tot.total*100):0}%</td></tr>`;
+  return {html:`<table class="mtbl"><thead>${head}</thead><tbody>${body}${totrow}</tbody></table>`,total:tot.total};
+}
+function ordered(rows,fn,base){const present=[...new Set(rows.map(fn))];return base.filter(x=>present.includes(x)).concat(present.filter(x=>!base.includes(x)).sort());}
+function reconcile(rows,matrixTotal){
+  const issues=[];
+  const n=(f,msg)=>{const c=rows.filter(f).length;if(c)issues.push(c+' '+msg);};
+  n(r=>!r.stageNo,'case(s) with Tax Status not set');
+  n(r=>r.stageNo===6&&!r.taxDate,'Submitted case(s) without a Tax Submission Date');
+  n(r=>r.stageNo===7&&!r.mitrsDate,'MITRS Submitted case(s) without an MITRS Submission Date');
+  n(r=>r.stageNo===8&&!r.eotDate,'EOT case(s) without an EOT Date');
+  n(r=>!r.reviewer,'case(s) with no reviewer');
+  n(r=>!r.pic,'case(s) with no allocated PIC');
+  if(matrixTotal!=null&&matrixTotal!==rows.length)issues.push('Matrix total '+matrixTotal+' ≠ '+rows.length+' cases');
+  return issues;
+}
+function renderRecon(id,issues){const el=$(id);if(!issues.length){el.className='recon ok';el.textContent='✓ Tallies';el.title='All counts reconcile across this view.';}else{el.className='recon bad';el.textContent='⚠ '+issues.length+' to review';el.title=issues.join('\n');}}
+
+/* ---------- dashboard ---------- */
+function drawRing(cnt,total,pct,filed){
+  const R=80,C=2*Math.PI*R,gap=total>1?2.2:0;let off=0,h=`<circle cx="100" cy="100" r="${R}" fill="none" stroke="#f2f4f7" stroke-width="22"/>`;
+  COLS.forEach(n=>{const c=cnt[n];if(!c)return;const len=c/total*C,s=stageByNo[n];
+    h+=`<circle class="seg" cx="100" cy="100" r="${R}" fill="none" stroke="${s?s.hex:UNSET_HEX}" stroke-width="22" stroke-dasharray="${Math.max(len-gap,.5)} ${C}" stroke-dashoffset="${-off}"><title>${s?s.label:'Not set'}: ${c} (${(c/total*100).toFixed(1)}%)</title></circle>`;off+=len;});
+  $('ring').innerHTML=h;$('ringPct').textContent=pct.toFixed(1)+'%';$('ringSub').textContent=filed+' of '+total+' cases';
+}
+function renderDash(){
+  const rows=data,total=rows.length,cnt=stageCnt(rows),filed=cnt[6]+cnt[7],pct=total?filed/total*100:0;
+  $('ddTotal').textContent=total;
+  const sh=n=>total?n/total*100:0;
+  const metrics=[
+    {v:total,l:'Total cases',s:rows.filter(r=>r.cstatus==='ACTIVE').length+' active · '+rows.filter(r=>r.cstatus==='BACKLOG').length+' backlog',c:'#101828',p:100},
+    {v:filed,l:'Filed',s:cnt[6]+' Form C · '+cnt[7]+' MITRS',c:'#008a17',p:sh(filed)},
+    {v:cnt[3]+cnt[4]+cnt[5],l:'In progress',s:'WIP '+cnt[3]+' · Review '+cnt[4]+' · Draft '+cnt[5],c:'#6a4ce2',p:sh(cnt[3]+cnt[4]+cnt[5])},
+    {v:cnt[1],l:'Nth Received',s:sh(cnt[1]).toFixed(0)+'% of portfolio',c:'#ec4647',p:sh(cnt[1])},
+    {v:cnt[2],l:'Not Yet Start',s:sh(cnt[2]).toFixed(0)+'% of portfolio',c:'#f2a600',p:sh(cnt[2])},
+    {v:cnt[8],l:'On EOT',s:cnt[0]+' with Tax Status not set',c:'#f47230',p:sh(cnt[8])},
+  ];
+  $('metrics').innerHTML=metrics.map(m=>`<div class="metric"><div class="mv">${fmt(m.v)}</div><div class="ml"><i style="background:${m.c}"></i>${m.l}</div><div class="ms2">${esc(m.s)}</div><div class="mbar"><b style="width:${m.p}%;background:${m.c}"></b></div></div>`).join('');
+  drawRing(cnt,total,pct,filed);
+  const hs=$('hStripe');hs.innerHTML=COLS.filter(n=>cnt[n]).map(n=>`<span style="width:${cnt[n]/total*100}%;background:${stageByNo[n]?stageByNo[n].hex:UNSET_HEX}"></span>`).join('');
+  const pb=$('progBar');pb.innerHTML='';
+  COLS.forEach(n=>{const c=cnt[n];if(!c)return;const sp=document.createElement('span');const s=stageByNo[n];sp.style.width=(c/total*100)+'%';sp.style.background=s?s.hex:UNSET_HEX;sp.title=(s?s.label:'Not set')+': '+c+' ('+(c/total*100).toFixed(1)+'%)';pb.appendChild(sp);});
+  $('progLegend').innerHTML=STAGES.map(s=>`<span><i style="background:${s.hex}"></i>${s.no} ${s.label} (${cnt[s.no]})</span>`).join('')+`<span><i style="background:${UNSET_HEX}"></i>Not set (${cnt[0]})</span>`;
+  document.querySelectorAll('.sk').forEach(e=>e.innerHTML=stageKeyHtml());
+  const cs=r=>r.cstatus||'(UNSPECIFIED)';
+  const m=matrixTable('Client Status',ordered(rows,cs,CSTATUS_OPTS),g=>rows.filter(r=>cs(r)===g));
+  $('statusMatrix').innerHTML=m.html;
+  const au=r=>r.audit||'(No ProB record)';
+  $('auditMatrix').innerHTML=matrixTable('Audit Status',ordered(rows,au,[...AUDIT_OPTS,'(No ProB record)']),g=>rows.filter(r=>au(r)===g)).html;
+  renderRecon('reconDash',reconcile(rows,m.total));
+  $('scopeNote').textContent=`Portfolio: ${total} cases • ${filed} filed • ${pct.toFixed(1)}% complete`;
+}
+
+/* ---------- team ---------- */
+function renderTeam(){
+  const sel=teamScope.size?[...teamScope]:null;
+  const rows=data.filter(r=>!sel||sel.includes(r.cstatus));
+  $('tmScopeNote').textContent=(sel?sel.join(', '):'all statuses')+' · '+rows.length+' cases';
+  const rv=r=>r.reviewer||'(No reviewer)';
+  const m=matrixTable('Reviewer',ordered(rows,rv,REVIEWERS),g=>rows.filter(r=>rv(r)===g));
+  $('teamMatrix').innerHTML=m.html;
+  renderRecon('reconTeam',reconcile(rows,m.total));
+}
+/* ---------- register ---------- */
+const editable=r=>r.isNew||r.unlocked;
+function optStr(list,cur){const all=!cur||list.includes(cur)?list:[cur,...list];return `<option value=""></option>`+all.map(v=>`<option ${v===cur?'selected':''}>${esc(v)}</option>`).join('');}
+function gText(r,k,cls){if(editable(r))return `<td class="ed ${cls||''}" contenteditable="true" data-id="${r._id}" data-k="${k}">${esc(r[k])}</td>`;return `<td class="${cls||''}">${r[k]!==''?esc(r[k]):'<span class="muted">—</span>'}</td>`;}
+function gSel(r,k,list){if(editable(r))return `<td><select data-id="${r._id}" data-k="${k}">${optStr(list,r[k])}</select></td>`;return `<td class="nw">${r[k]?esc(r[k]):'<span class="muted">—</span>'}</td>`;}
+function gName(r,k){return `<td><input type="text" class="nameinp" list="dl${k==='pic'?'Pic':'Reviewer'}" data-id="${r._id}" data-k="${k}" value="${esc(r[k])}" placeholder="type or pick"></td>`;}
+function gDate(r,k,always){if(always||editable(r))return `<td><input type="date" data-id="${r._id}" data-k="${k}" value="${esc(r[k])}"></td>`;return `<td class="nw">${r[k]?esc(dmy(r[k])):'<span class="muted">—</span>'}</td>`;}
+const lockedMaster=r=>!r.isNew;   // Difficulty → Acc. Received come from the master / ProB: locked on existing clients
+function gLock(r,k,isDate){const v=r[k];return `<td class="nw lockc" title="Read-only (from master / ProB)">${v?esc(isDate?dmy(v):v):'<span class="muted">—</span>'}</td>`;}
+function daysBetween(a,b){const x=new Date(a+'T00:00:00'),y=new Date(b+'T00:00:00');return Math.round((y-x)/864e5);}
+function wipDays(r){if(!r.wipDate)return null;return daysBetween(r.wipDate,r.draftDate||iso(new Date()));}
+function gWipDays(r){const d=wipDays(r);if(d==null)return `<td class="right"><span class="muted" title="${r.stageNo>=3&&r.stageNo<=5?'No WIP start recorded':''}">—</span></td>`;
+  return r.draftDate?`<td class="right nw" title="WIP ${esc(dmy(r.wipDate))} → Draft Sent ${esc(dmy(r.draftDate))}"><span class="dpill done">${d} day${d===1?'':'s'}</span></td>`
+    :`<td class="right nw" title="Running since ${esc(dmy(r.wipDate))}"><span class="dpill run">${d} day${d===1?'':'s'} · running</span></td>`;}
+function renderRegister(){
+  data.forEach(r=>{const d=wipDays(r);r.wipDays=d==null?-1:d;});
+  const rows=filtered();$('rowCount').textContent=rows.length;
+  $('tbody').innerHTML=rows.map(r=>{const sc=stageByNo[r.stageNo];
+    return `<tr class="${r.isNew?'newrow':''} ${r.unlocked?'unlocked':''}">
+      ${gText(r,'no','right muted')}${gText(r,'crm','muted')}${gText(r,'name')}
+      ${gName(r,'reviewer')}${gName(r,'pic')}
+      <td><select class="taxsel" data-id="${r._id}" data-k="tax" style="color:${sc?'#0f172a':'#64748b'}">${optStr(TAX_OPTIONS,r.tax)}</select></td>
+      <td class="stage-cell"><span class="spill" style="background:${(sc?sc.hex:UNSET_HEX)}1f;border-color:${(sc?sc.hex:UNSET_HEX)}66"><span class="sdot" style="background:${sc?sc.hex:UNSET_HEX}"></span>${sc?sc.no+' '+sc.label:'Not set'}</span></td>
+      <td class="nw">${r.wipDate?esc(dmy(r.wipDate)):'<span class="muted">—</span>'}</td>${gWipDays(r)}
+      ${gDate(r,'taxDate',true)}${gDate(r,'mitrsDate',true)}${gDate(r,'eotDate',true)}
+      ${gSel(r,'cstatus',CSTATUS_OPTS)}${gText(r,'backlog')}
+      ${lockedMaster(r)?gLock(r,'diff')+gLock(r,'group')+gLock(r,'auditor')+gLock(r,'audit')+gLock(r,'accRec',true)
+        :gSel(r,'diff',DIFFS)+gText(r,'group')+gText(r,'auditor')+gSel(r,'audit',AUDIT_OPTS)+gDate(r,'accRec')}
+      ${editable(r)?`<td class="ed num right" contenteditable="true" data-id="${r._id}" data-k="fees">${r.fees===''?'':r.fees}</td>`:`<td class="right">${r.fees!==''?fmt(r.fees):'<span class="muted">—</span>'}</td>`}
+      <td class="actions"><button class="rowbtn edit" data-id="${r._id}" title="${r.unlocked?'Lock row':'Edit / unlock fields'}">${r.unlocked?'🔓':'✏️'}</button>${IS_ADMIN?`<button class="rowbtn del" data-id="${r._id}" title="Delete client (admin)">🗑️</button>`:''}</td>
+    </tr>`;}).join('');
+  $('scrollTopInner').style.width=$('tbl').scrollWidth+'px';
+}
+const recById=id=>data.find(d=>d._id===id);
+$('tbody').addEventListener('click',e=>{
+  const btn=e.target.closest('.rowbtn');if(!btn)return;const r=recById(btn.dataset.id);if(!r)return;
+  if(btn.classList.contains('del')){if(!IS_ADMIN)return;ask('Delete client?',(r.name||r.crm||'(unnamed)')+' will be removed for everyone when you click Save.','Delete',()=>{if(!r.isNew)deletedIds.push(r._id);data.splice(data.indexOf(r),1);markUnsaved();render();});}
+  else{r.unlocked=!r.unlocked;renderRegister();}
+});
+$('tbody').addEventListener('change',e=>{
+  const el=e.target.closest('select,input');if(!el)return;const r=recById(el.dataset.id);if(!r)return;
+  const k=el.dataset.k;r[k]=el.classList.contains('nameinp')?el.value.replace(/\s+/g,' ').trim():el.value;
+  if(k==='pic'||k==='reviewer')fillNameLists();
+  if(k==='tax'){deriveStage(r);const t=iso(new Date()),s=r.stageNo;
+    if(s===6&&!r.taxDate)r.taxDate=t;if(s===7&&!r.mitrsDate)r.mitrsDate=t;
+    if(s===3&&!r.wipDate)r.wipDate=t;                       // WIP chosen: start the clock
+    if(s===5&&r.wipDate&&!r.draftDate)r.draftDate=t;        // Draft Sent: stop the clock
+    if(s&&s<5&&s!==8)r.draftDate='';                        // moved back before Draft Sent: clock runs again
+    if(s===1||s===2){r.wipDate='';r.draftDate='';}          // moved back before WIP: reset
+  }
+  touch(r);render();
+});
+$('tbody').addEventListener('focusout',e=>{
+  const td=e.target.closest('td.ed');if(!td)return;const r=recById(td.dataset.id);if(!r)return;const k=td.dataset.k;
+  if(NUMFIELDS.includes(k)){const s=td.textContent.replace(/[, ]/g,''),v=s===''?'':(parseFloat(s)||0);r[k]=v;td.textContent=v===''?'':v.toLocaleString();render();}
+  else r[k]=td.textContent.trim();
+  touch(r);
+});
+let sortK=null,sortDir=1;
+document.querySelectorAll('#tbl th[data-k]').forEach(th=>th.addEventListener('click',()=>{
+  const k=th.dataset.k;if(sortK===k)sortDir*=-1;else{sortK=k;sortDir=1;}
+  data.sort((a,b)=>{let x=a[k],y=b[k];if(typeof x==='number'||typeof y==='number'){x=+x||0;y=+y||0;}else{x=String(x||'').toLowerCase();y=String(y||'').toLowerCase();}return (x>y?1:x<y?-1:0)*sortDir;});
+  renderRegister();
+}));
+
+/* ---------- Excel export / import (same layout as Final_HQ_June FYE_2026.xlsx, Sheet2) ---------- */
+const XL_COLS=[
+  {h:'No.',k:'no',w:4,t:'int'},
+  {h:'Allocated PIC',k:'pic',w:13},
+  {h:'Reviewer',k:'reviewer',w:12.44140625},
+  {h:'CRM',k:'crm',w:7.33203125},
+  {h:'Client Name',k:'name',w:45.33203125,nowrap:true},
+  {h:'Group',k:'group',w:35.109375},
+  {h:'Client Status',k:'cstatus',w:12.21875},
+  {h:'Backlog Year',k:'backlog',w:12.77734375},
+  {h:'Difficulty',k:'diff',w:8.5546875},
+  {h:'Tax Status',k:'tax',w:15},
+  {h:'Tax Submission Date',k:'taxDate',w:19.88671875,t:'date'},
+  {h:'MITRS Submission Date',k:'mitrsDate',w:24.109375,t:'date'},
+  {h:'EOT Date (If any)',k:'eotDate',w:24.109375,t:'date'},
+  {h:'Audit Status (ProB)',k:'audit',w:22.33203125},
+  {h:'Acc. Received (ProB)',k:'accRec',w:19.77734375,t:'date'},
+  {h:'Auditor In Charge (CCT Master)',k:'auditor',w:20.109375},
+  {h:'Audit Branch (ProB)',k:'branch',w:18},
+  {h:'Audit Manager (ProB)',k:'amgr',w:30},
+  {h:'Audit PIC (ProB)',k:'apic',w:32},
+  {h:'2025 Form C Fees',k:'fees',w:16,t:'money'},
+];
+const DIFF_FILL={Easy:'FFE2EFDA',Moderate:'FFFFF2CC',Difficult:'FFFCE4D6',Complex:'FFF8CBAD'};
+const XL_LEGACY={'OUTSTANDING':'Nth Received','REVIEW':'In Review'};
+let xlLoading=null;
+function loadExcelJS(){
+  if(window.ExcelJS)return Promise.resolve(window.ExcelJS);
+  if(!xlLoading)xlLoading=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';s.onload=()=>window.ExcelJS?ok(window.ExcelJS):no(new Error('ExcelJS missing'));s.onerror=()=>{xlLoading=null;no(new Error('Could not load the Excel library'));};document.head.appendChild(s);});
+  return xlLoading;
+}
+function toXlDate(s){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||'');return m?new Date(Date.UTC(+m[1],+m[2]-1,+m[3])):null;}
+async function buildWorkbook(){
+  const ExcelJS=await loadExcelJS();
+  const wb=new ExcelJS.Workbook();wb.creator='June FYE 2026 Pipeline Dashboard';wb.created=new Date();
+  const ws=wb.addWorksheet('Sheet2',{views:[{state:'frozen',xSplit:2,ySplit:1,topLeftCell:'C2',activeCell:'C2'}]});
+  ws.columns=XL_COLS.map(c=>({width:c.w}));
+  const border={top:{style:'thin',color:{argb:'FFBFBFBF'}},left:{style:'thin',color:{argb:'FFBFBFBF'}},bottom:{style:'thin',color:{argb:'FFBFBFBF'}},right:{style:'thin',color:{argb:'FFBFBFBF'}}};
+  const hr=ws.getRow(1);hr.height=26.4;
+  XL_COLS.forEach((c,i)=>{const cell=hr.getCell(i+1);cell.value=c.h;
+    cell.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFFFFF'}};
+    cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1F3864'}};
+    cell.alignment=c.nowrap?{horizontal:'center',vertical:'middle'}:{horizontal:'center',vertical:'middle',wrapText:true};
+    cell.border=border;});
+  const rows=data.slice().sort((a,b)=>(+a.no||1e9)-(+b.no||1e9));
+  rows.forEach((r,ri)=>{const row=ws.getRow(ri+2);
+    XL_COLS.forEach((c,i)=>{const cell=row.getCell(i+1);let v=r[c.k];
+      if(c.t==='date')v=toXlDate(v);
+      else if(c.t==='money')v=v===''||v==null?null:+v;
+      else if(c.t==='int')v=v===''||v==null?null:(isNaN(+v)?String(v):+v);
+      else v=v===''||v==null?null:String(v);
+      cell.value=v;
+      cell.font={name:'Arial',size:10};cell.alignment={vertical:'top'};cell.border=border;
+      if(c.t==='date')cell.numFmt='dd/mm/yyyy';
+      if(c.t==='money')cell.numFmt='#,##0.00';
+      const fill=c.k==='diff'?DIFF_FILL[r.diff]:(c.k==='pic'?r.picFill:null);
+      if(fill)cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:fill}};
+    });});
+  ws.autoFilter={from:{row:1,column:1},to:{row:rows.length+1,column:XL_COLS.length}};
+  // WIP tracking kept on its own sheet so Sheet2 stays in the master layout
+  const tw=wb.addWorksheet('WIP Tracking',{views:[{state:'frozen',ySplit:1}]});
+  const TH=[['CRM',9],['Client Name',45],['Tax Status',15],['WIP Start Date',16],['Draft Sent Date',16],['Days WIP → Draft Sent',20],['Clock',10]];
+  tw.columns=TH.map(x=>({width:x[1]}));
+  const th=tw.getRow(1);th.height=26.4;
+  TH.forEach((x,i)=>{const c=th.getCell(i+1);c.value=x[0];c.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1F3864'}};c.alignment={horizontal:'center',vertical:'middle',wrapText:true};c.border=border;});
+  rows.filter(r=>r.wipDate||r.draftDate).forEach((r,i)=>{const d=wipDays(r);
+    const vals=[r.crm||null,r.name||null,r.tax||null,toXlDate(r.wipDate),toXlDate(r.draftDate),d==null?null:d,r.wipDate?(r.draftDate?'Stopped':'Running'):null];
+    const row=tw.getRow(i+2);vals.forEach((v,j)=>{const c=row.getCell(j+1);c.value=v;c.font={name:'Arial',size:10};c.alignment={vertical:'top'};c.border=border;if(j===3||j===4)c.numFmt='dd/mm/yyyy';});});
+  return wb.xlsx.writeBuffer();
+}
+async function exportExcel(btn){
+  const name='Final_HQ_June FYE_2026 ('+iso(new Date())+').xlsx';
+  const old=btn.textContent;btn.textContent='Preparing…';btn.disabled=true;
+  try{
+    const buf=await buildWorkbook();
+    const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    let dl=null;try{dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;}catch(e){dl=null;}
+    if(dl){try{await dl.save({filename:name,data:blob});}catch(e){if(e&&e.code!=='declined')modal({title:'Export not saved',msg:(e&&e.message)||'The file could not be saved here.',buttons:[{t:'OK'}]});}}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+  }catch(e){modal({title:'Export failed',msg:String(e&&e.message||e),buttons:[{t:'OK'}]});}
+  finally{btn.textContent=old;btn.disabled=false;}
+}
+function cellText(v){
+  if(v==null)return '';
+  if(v instanceof Date)return iso(new Date(v.getUTCFullYear(),v.getUTCMonth(),v.getUTCDate()));
+  if(typeof v==='object'){if(v.richText)return v.richText.map(x=>x.text).join('');if(v.text!=null)return String(v.text);if(v.result!=null)return cellText(v.result);return '';}
+  return String(v).trim();
+}
+function normDateText(s){if(!s)return '';if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):s;}
+async function importExcel(file){
+  const ExcelJS=await loadExcelJS();const wb=new ExcelJS.Workbook();await wb.xlsx.load(await file.arrayBuffer());
+  const ws=wb.getWorksheet('Sheet2')||wb.worksheets[0];if(!ws)throw new Error('No worksheet found');
+  const head={};ws.getRow(1).eachCell((c,col)=>{head[cellText(c.value)]=col;});
+  const miss=XL_COLS.filter(c=>!head[c.h]).map(c=>c.h);if(miss.length>3)throw new Error('This is not the June FYE layout (missing: '+miss.slice(0,5).join(', ')+'…)');
+  const out=[];
+  for(let r=2;r<=ws.rowCount;r++){const row=ws.getRow(r),o={};let any=false;
+    XL_COLS.forEach(c=>{const col=head[c.h];if(!col)return;const cell=row.getCell(col);let v=cellText(cell.value);if(v!=='')any=true;
+      if(c.t==='date')v=normDateText(v);
+      o[c.k]=v;
+      if(c.k==='pic'){const f=cell.fill&&cell.fill.fgColor&&cell.fill.fgColor.argb;if(f&&f!=='00000000'&&cell.fill.pattern==='solid')o.picFill=f;}});
+    if(!any)continue;
+    if(o.tax){const u=o.tax.toUpperCase();o.tax=XL_LEGACY[u]||TAX_OPTIONS.find(x=>x.toUpperCase()===u)||o.tax;}
+    out.push(o);}
+  const tws=wb.getWorksheet('WIP Tracking'),trk={};
+  if(tws){const h={};tws.getRow(1).eachCell((c,col)=>{h[cellText(c.value)]=col;});
+    for(let r=2;r<=tws.rowCount;r++){const row=tws.getRow(r),crm=cellText(row.getCell(h['CRM']||1).value);if(!crm)continue;
+      trk[crm]={wipDate:normDateText(cellText(row.getCell(h['WIP Start Date']||4).value)),draftDate:normDateText(cellText(row.getCell(h['Draft Sent Date']||5).value))};}}
+  else data.forEach(r=>{if(r.crm&&(r.wipDate||r.draftDate))trk[r.crm]={wipDate:r.wipDate,draftDate:r.draftDate};});
+  out.forEach(o=>{const x=trk[o.crm];if(x){o.wipDate=x.wipDate;o.draftDate=x.draftDate;}});
+  return out;
+}
+
+/* ---------- CSV (import fallback) ---------- */
+const CSV_COLS=["no","crm","name","group","cstatus","backlog","diff","reviewer","pic","tax","taxDate","mitrsDate","eotDate","audit","accRec","auditor","branch","amgr","apic","fees"];
+const CSV_HEAD=["No.","CRM","Client Name","Group","Client Status","Backlog Year","Difficulty","Reviewer","Allocated PIC","Tax Status","Tax Submission Date","MITRS Submission Date","EOT Date (If any)","Audit Status (ProB)","Acc. Received (ProB)","Auditor In Charge (CCT Master)","Audit Branch (ProB)","Audit Manager (ProB)","Audit PIC (ProB)","2025 Form C Fees"];
+function parseCSV(text){
+  const rows=[];let i=0,f='',row=[],qt=false;
+  while(i<text.length){const c=text[i];
+    if(qt){if(c=='"'){if(text[i+1]=='"'){f+='"';i++;}else qt=false;}else f+=c;}
+    else{if(c=='"')qt=true;else if(c==','){row.push(f);f='';}else if(c=='\n'){row.push(f);rows.push(row);row=[];f='';}else if(c!='\r')f+=c;}
+    i++;}
+  if(f.length||row.length){row.push(f);rows.push(row);}
+  const head=rows.shift().map(h=>h.replace(/^﻿/,'').trim());
+  const idx=head.map(h=>{const a=CSV_HEAD.indexOf(h);return a>-1?CSV_COLS[a]:(CSV_COLS.includes(h)?h:null);});
+  const legacy={'OUTSTANDING':'Nth Received','REVIEW':'In Review'};
+  return rows.filter(r=>r.length>1).map(r=>{const o={};idx.forEach((k,j)=>{if(k)o[k]=r[j];});
+    if(o.tax){const u=o.tax.trim().toUpperCase();o.tax=legacy[u]||TAX_OPTIONS.find(t=>t.toUpperCase()===u)||o.tax.trim();}return o;});
+}
+
+/* ---------- toolbar ---------- */
+function render(){renderDash();renderTeam();renderRegister();}
+['fSearch','fOpen'].forEach(id=>{$(id).addEventListener('input',renderRegister);$(id).addEventListener('change',renderRegister);});
+$('btnSave').onclick=save;
+$('btnExport').onclick=e=>exportExcel(e.currentTarget);
+$('btnReset').onclick=()=>{if($('unsaved').style.display==='none')return cloudLoad();ask('Discard unsaved changes?','Your unsaved edits will be dropped and the latest data loaded from CCTaxLab.','Reload',cloudLoad);};
+$('btnPresent').onclick=()=>document.body.classList.toggle('present');
+$('btnAdd').onclick=()=>{
+  const nextNo=Math.max(0,...data.map(r=>+r.no||0))+1;
+  const r={_id:newId(),isNew:true,_dirty:true,no:nextNo,crm:'',name:'NEW CLIENT',group:'',cstatus:'ACTIVE',backlog:'',diff:'',reviewer:'',pic:'',tax:'Nth Received',taxDate:'',mitrsDate:'',eotDate:'',audit:'',accRec:'',auditor:'',branch:'',amgr:'',apic:'',fees:0};
+  deriveStage(r);data.unshift(r);Object.values(filterState).forEach(s=>s.clear());$('fSearch').value='';$('fOpen').checked=false;
+  initFilters();showPage('reg');render();markUnsaved();
+  document.querySelector('.tablewrap').scrollTop=0;const c=document.querySelector(`td[data-id="${r._id}"][data-k="crm"]`);if(c)c.focus();
+};
+$('fileImport').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const nd=/\.csv$/i.test(f.name)?parseCSV(await f.text()):await importExcel(f);if(!nd.length)throw new Error('No client rows found');
+    const byCrm={};data.forEach(r=>{if(r.crm)byCrm[r.crm]=r;});let upd=0,add=0;
+    normalize(nd).forEach(o=>{const cur=o.crm&&byCrm[o.crm];
+      if(cur){Object.keys(o).forEach(k=>{if(k==='_id'||k==='isNew')return;if((k==='wipDate'||k==='draftDate')&&!o[k])return;cur[k]=o[k];});deriveStage(cur);cur._dirty=true;upd++;}
+      else{o._id=newId();o.isNew=true;o._dirty=true;data.push(o);add++;}});
+    initFilters();render();markUnsaved();
+    modal({title:'Import ready',msg:upd+' clients updated and '+add+' added from '+f.name+'. Click Save to share the changes with the team. Clients not in the file are left as they are.',buttons:[{t:'OK',cls:'primary'}]});}
+  catch(err){modal({title:'Import failed',msg:(err&&err.message)||'The file could not be read. Use an Excel file in the June FYE layout.',buttons:[{t:'OK'}]});}
+  e.target.value='';};
+
+/* ---------- header, tabs, init ---------- */
+function initHeader(){
+  const today=new Date();
+  $('today').textContent=today.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+  const fd=d=>d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+  $('ciDate').textContent=fd(INTERNAL);$('csDate').textContent=fd(STATUTORY);
+  $('dlStat').title='Form C due 31 Jan 2027 (7 months after 30 Jun 2026 FYE) + 1-month e-filing grace';
+  const setDL=(el,box,dl)=>{const cd=Math.ceil((dl-today)/864e5),b=$(box);
+    if(cd<0){$(el).textContent='Past';b.classList.add('crit');return;}
+    $(el.replace('Days','Meter')).style.width=Math.min(100,Math.max(0,(today-new Date(2026,6,1))/(dl-new Date(2026,6,1))*100))+'%';
+    $(el).textContent=cd+' days';if(cd<=21)b.classList.add('crit');b.title=(b.title?b.title+' · ':'')+workdays(today,dl)+' working days left';};
+  setDL('ciDays','dlInternal',INTERNAL);setDL('csDays','dlStat',STATUTORY);
+}
+function showPage(p){document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.page===p));document.querySelectorAll('.page').forEach(s=>s.hidden=s.id!=='page-'+p);
+  if(p==='reg')$('scrollTopInner').style.width=$('tbl').scrollWidth+'px';
+}
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>showPage(t.dataset.page)));
+document.addEventListener('click',()=>document.querySelectorAll('.ms.open').forEach(m=>m.classList.remove('open')));
+{const st=$('scrollTop'),tw=document.querySelector('.tablewrap');let lock=false;
+  st.addEventListener('scroll',()=>{if(lock)return;lock=true;tw.scrollLeft=st.scrollLeft;lock=false;});
+  tw.addEventListener('scroll',()=>{if(lock)return;lock=true;st.scrollLeft=tw.scrollLeft;lock=false;});}
+
+initHeader();initFilters();render();
+
+/* ---------- sign-in through CCTaxLab (same pattern as the TNMM tool) ---------- */
+// The portal and this dashboard share the address clowws-byte.github.io, so the portal's stored
+// sign-in is read here. Role comes from CCTaxLab: admins (is_admin) may delete; all approved staff may edit.
+let sb=null,me=null,loadedOnce=false;
+function gate(html){$('gBody').innerHTML=html;$('gate').hidden=false;$('acct').hidden=true;}
+function showSignIn(msg){gate(`<h2 id="gTitle">Sign in through CCTaxLab</h2>
+  <p>The June FYE 2026 Pipeline uses your CCTaxLab account. Sign in to the portal, then open the pipeline again.</p>
+  ${msg?`<p class="gerr" role="alert">${esc(msg)}</p>`:''}
+  <div class="gact"><a class="btn primary" href="${esc(PIPE_CONFIG.portalUrl)}">Go to CCTaxLab</a><button class="btn" data-g="recheck">I've signed in, check again</button></div>`);}
+function showPending(email){gate(`<h2 id="gTitle">Account not approved</h2>
+  <p>Your CCTaxLab account is waiting for approval by an administrator.</p><p class="gmeta">${esc(email||'')}</p>
+  <div class="gact"><a class="btn" href="${esc(PIPE_CONFIG.portalUrl)}">Back to CCTaxLab</a><button class="btn" data-g="recheck">Check again</button></div>`);}
+function applyRole(){
+  $('acct').innerHTML=`<span>Signed in as <b>${esc(me.name||me.email||'')}</b></span><span class="role ${IS_ADMIN?'admin':''}">${IS_ADMIN?'Admin':'Staff'}</span><a href="${esc(PIPE_CONFIG.portalUrl)}">CCTaxLab</a>`;
+  $('acct').hidden=false;$('gate').hidden=true;
+  renderRegister();
+  if(!loadedOnce){loadedOnce=true;cloudLoad();}
+}
+async function checkAccess(session){
+  if(!session){IS_ADMIN=false;me=null;return showSignIn();}
+  const email=session.user&&session.user.email;
+  let row=null;
+  try{const {data,error}=await sb.rpc('portal_my_access',{p_tool:null,p_url:location.href});if(error)throw error;row=(data||[])[0]||null;}catch(e){row=null;}
+  if(row){IS_ADMIN=!!row.is_admin;me={name:row.full_name,email:row.email||email};return applyRole();}
+  // Not registered as a CCTaxLab tool yet: fall back to the approval and admin checks
+  try{
+    const [ap,ad]=await Promise.all([sb.rpc('portal_is_approved'),sb.rpc('portal_is_admin')]);
+    if(ap.error)throw ap.error;
+    if(!ap.data){IS_ADMIN=false;return showPending(email);}
+    IS_ADMIN=!!ad.data;me={name:(session.user.user_metadata||{}).full_name,email};return applyRole();
+  }catch(e){IS_ADMIN=false;return showSignIn('CCTaxLab could not be reached. Check your connection and try again.');}
+}
+async function initAuth(){
+  if(!window.supabase||!window.supabase.createClient)return showSignIn('The sign-in service could not load. Check your connection and refresh.');
+  sb=window.supabase.createClient(PIPE_CONFIG.cctUrl,PIPE_CONFIG.cctKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+  try{const {data}=await sb.auth.getSession();await checkAccess(data.session);}catch(e){showSignIn('CCTaxLab could not be reached. Check your connection and try again.');}
+  sb.auth.onAuthStateChange((ev,session)=>{if(ev==='SIGNED_OUT'||ev==='SIGNED_IN'||ev==='USER_UPDATED')checkAccess(session);});
+}
+$('gate').addEventListener('click',async e=>{const b=e.target.closest('[data-g="recheck"]');if(!b||!sb)return;b.textContent='Checking…';b.disabled=true;const {data}=await sb.auth.getSession();checkAccess(data.session);});
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&sb){const {data:s}=await sb.auth.getSession();if(!s.session)return checkAccess(null);if(loadedOnce&&$('unsaved').style.display==='none')cloudLoad();}});
+window.addEventListener('beforeunload',e=>{if($('unsaved').style.display!=='none'){e.preventDefault();e.returnValue='';}});
+initAuth();
+}
+</script>
+</body>
+</html>
