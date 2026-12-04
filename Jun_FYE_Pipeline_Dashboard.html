@@ -426,13 +426,13 @@ const FILED=[6,7];
 const stageByNo=Object.fromEntries(STAGES.map(s=>[s.no,s]));
 const TAX_OPTIONS=STAGES.map(s=>s.label);
 const TAX_TO_STAGE=Object.fromEntries(STAGES.map(s=>[s.label,s.no]));
-const REVIEWERS=["Kingsley","Wen Zhe / Ivy","TP"];
+const REVIEWERS=["Lim Choon Sieng","Lim Wen Zhe / Lee Fai Ein","TP"];
 const CSTATUS_OPTS=["ACTIVE","BACKLOG","TO TERMINATE","TERMINATED","STRIKE-OFF","DISSOLVED","TRANSFERRED","WINDING UP"];
 const DIFFS=["Easy","Moderate","Difficult","Complex"];
 const AUDIT_OPTS=["01. Account Not Received","02. Not Yet Start","03. WIP","04. Manager Review","05. Partner review","06. Final Draft Report"];
 const NUMFIELDS=["fees"];
 const DATEFIELDS=["taxDate","mitrsDate","eotDate","accRec"];
-const KEY="junfye2026_pipeline_v1", NKEY="junfye2026_names_v1";
+const KEY="junfye2026_pipeline_v1", NKEY="junfye2026_names_v2";
 const INTERNAL=new Date(2027,1,15), STATUTORY=new Date(2027,1,28);
 
 const $=id=>document.getElementById(id);
