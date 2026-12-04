@@ -237,6 +237,13 @@
   .role{padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:#eef4ff;color:#2048b8;border:1px solid #c7d7fe}
   .role.admin{background:#fef3f2;color:#b42318;border-color:#fecdca}
   .acct a{color:#2563eb;font-weight:600;text-decoration:none;cursor:pointer}
+  /* Log book (admin only) */
+  #logTbl{width:100%;border-collapse:collapse;font-size:13px}
+  #logTbl th,#logTbl td{padding:8px 10px;border-bottom:1px solid #f2f4f7;text-align:left;vertical-align:top}
+  #logTbl th{position:sticky;top:0;z-index:2;background:#f8f9fc;font-size:11.5px;font-weight:600;color:#667085;white-space:nowrap}
+  .act{padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+  .act.INSERT{background:#ecfdf3;color:#067647}.act.UPDATE{background:#eef4ff;color:#2048b8}.act.DELETE{background:#fef3f2;color:#b42318}
+  .chg{margin:0 0 3px}.chg b{color:#344054;font-weight:600}.chg .o{color:#b42318;text-decoration:line-through}.chg .n{color:#067647;font-weight:600}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -284,6 +291,7 @@
     <button class="tab active" data-page="dash">📊 Pipeline Dashboard</button>
     <button class="tab" data-page="team">👥 Team Monitor</button>
     <button class="tab" data-page="reg">📋 Case Register</button>
+    <button class="tab" data-page="log" id="tabLog" hidden>📒 Log Book</button>
   </nav>
 
   <section id="page-dash" class="page">
@@ -365,6 +373,28 @@
       </table>
     </div>
     <div class="hint" style="margin-top:8px">Reviewer and PIC: pick a name or type a new one, then click <b>Save</b> — the new name is kept in the list and filters. Changes are shared with the whole team when you click <b>Save</b>; only CCTaxLab admins can delete clients. Choosing <b>WIP</b> records today as the WIP start date and the day count runs until the case is moved to <b>Draft Sent</b> (moving back before WIP resets it). Difficulty, Group, Auditor In Charge, Audit Status and Acc. Received are read-only (from the master / ProB). Choosing <b>Submitted</b> or <b>MITRS Submitted</b> fills today's date in the matching date column if it is blank; you can change it. Audit fields come from ProB and stay read-only unless the row is unlocked. When <b>Acc. Received</b> has a date and <b>Audit Status (ProB)</b> is <b>02. Not Yet Start</b>, Tax Status moves to <b>Not Yet Start</b> automatically — except when it is already <b>WIP</b>, <b>In Review</b>, <b>Draft Sent</b>, <b>Submitted</b>, <b>MITRS Submitted</b> or <b>EOT</b>.</div>
+  </div>
+  </section>
+
+  <section id="page-log" class="page" hidden>
+  <div class="card">
+    <h3>Log book <small class="muted">— every change saved to the case register: who made it, when, and what changed. Visible to CCTaxLab admins only. Showing <span id="logCount">0</span> entries.</small></h3>
+    <div class="toolbar filterbar">
+      <input type="text" id="lSearch" placeholder="Search client / CRM / person / field…" style="min-width:240px">
+      <select id="lAction"><option value="">All actions</option><option value="UPDATE">Edited</option><option value="INSERT">Added</option><option value="DELETE">Deleted</option></select>
+      <select id="lUser"><option value="">Everyone</option></select>
+      <label>From <input type="date" id="lFrom"></label>
+      <label>To <input type="date" id="lTo"></label>
+      <button class="btn" id="lRefresh">Refresh</button>
+      <button class="btn" id="lMore" hidden>Load older</button>
+    </div>
+    <div class="tablewrap">
+      <table id="logTbl">
+        <thead><tr><th>When</th><th>Who</th><th>Action</th><th style="min-width:220px">Client</th><th style="min-width:320px">What changed</th></tr></thead>
+        <tbody id="logBody"><tr><td colspan="5" class="muted">Open this tab to load the log.</td></tr></tbody>
+      </table>
+    </div>
+    <div class="hint" style="margin-top:8px">Changes are recorded by the CCTaxLab database itself when someone clicks <b>Save</b> (including imports, additions and deletions), so they cannot be skipped or edited from the dashboard. Saving a row without changing anything is not logged.</div>
   </div>
   </section>
 </div>
@@ -475,7 +505,7 @@ async function save(){
       if((gone||[]).length<dels.length)throw new Error('Only CCTaxLab admins can delete clients.');}
     dirty.forEach(r=>{r._dirty=false;r.isNew=false;});deletedIds=deletedIds.filter(u=>!dels.includes(u));
     store.set(NKEY,JSON.stringify({reviewer:nameList('reviewer'),pic:nameList('pic')}));
-    initFilters();render();markSaved();setSync('Saved ✓ '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}));
+    initFilters();render();markSaved();if(logLoaded&&IS_ADMIN)logLoad(false);setSync('Saved ✓ '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}));
   }catch(e){setSync('Save failed',true);modal({title:'Save failed',msg:(e&&e.message)||String(e),buttons:[{t:'OK'}]});}
   finally{saving=false;}
 }
@@ -824,6 +854,47 @@ function parseCSV(text){
 
 /* ---------- toolbar ---------- */
 function render(){renderDash();renderTeam();renderRegister();}
+
+/* ---------- log book (admin only; read access enforced by the database) ---------- */
+const LOG_LABEL={no:'No.',crm:'CRM',name:'Client',grp:'Group',cstatus:'Client Status',backlog:'Backlog Yr',diff:'Difficulty',reviewer:'Reviewer',pic:'PIC',pic_fill:'PIC colour',tax:'Tax Status',
+  tax_date:'Tax Submission',mitrs_date:'MITRS Submission',eot_date:'EOT Date',wip_date:'WIP Start',draft_date:'Draft Sent date',audit:'Audit Status',acc_rec:'Acc. Received',auditor:'Auditor In Charge',
+  branch:'Branch',amgr:'Audit Manager',apic:'Audit PIC',fees:'2025 Form C Fee',uid:'ID'};
+const LOG_PAGE=500;let logRows=[],logLoaded=false,logBusy=false,logMore=false;
+const LOG_DATE_KEYS=['tax_date','mitrs_date','eot_date','wip_date','draft_date','acc_rec'];
+function logVal(k,v){if(v==null||v==='')return '<span class="muted">(blank)</span>';if(LOG_DATE_KEYS.includes(k))return esc(dmy(String(v).slice(0,10)));return esc(v);}
+function logWhen(t){const d=new Date(t);return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
+function logChanges(r){const ch=r.changes||{};const keys=Object.keys(ch).filter(k=>k!=='uid');
+  if(r.action==='INSERT')return '<span class="muted">New client added</span>'+(ch.tax&&ch.tax.new?` · Tax Status <b>${esc(ch.tax.new)}</b>`:'');
+  if(r.action==='DELETE')return '<span class="muted">Client removed</span>';
+  return keys.map(k=>`<div class="chg"><b>${esc(LOG_LABEL[k]||k)}:</b> <span class="o">${logVal(k,ch[k].old)}</span> → <span class="n">${logVal(k,ch[k].new)}</span></div>`).join('');}
+function logWho(r){return r.user_name||r.user_email||'(system)';}
+async function logLoad(older){
+  if(!IS_ADMIN||!sb||logBusy)return;logBusy=true;$('lRefresh').disabled=true;
+  if(!older)$('logBody').innerHTML='<tr><td colspan="5" class="muted">Loading…</td></tr>';
+  try{let q=sb.from('jun_fye_audit').select('*').order('at',{ascending:false}).order('id',{ascending:false}).limit(LOG_PAGE);
+    if(older&&logRows.length)q=q.lt('id',logRows[logRows.length-1].id);
+    const {data:rows,error}=await q;if(error)throw error;
+    logRows=older?logRows.concat(rows):rows;logMore=rows.length===LOG_PAGE;logLoaded=true;
+    const users=[...new Set(logRows.map(logWho))].sort((a,b)=>a.localeCompare(b));const cur=$('lUser').value;
+    $('lUser').innerHTML='<option value="">Everyone</option>'+users.map(u=>`<option ${u===cur?'selected':''}>${esc(u)}</option>`).join('');
+    renderLog();
+  }catch(e){$('logBody').innerHTML=`<tr><td colspan="5" style="color:#b42318">Could not load the log book: ${esc((e&&e.message)||e)}</td></tr>`;}
+  finally{logBusy=false;$('lRefresh').disabled=false;}
+}
+function renderLog(){
+  const q=$('lSearch').value.trim().toLowerCase(),act=$('lAction').value,who=$('lUser').value,from=$('lFrom').value,to=$('lTo').value;
+  const rows=logRows.filter(r=>{
+    if(act&&r.action!==act)return false;if(who&&logWho(r)!==who)return false;
+    const day=iso(new Date(r.at));if(from&&day<from)return false;if(to&&day>to)return false;
+    if(q){const hay=[r.crm,r.client_name,r.user_name,r.user_email,...Object.keys(r.changes||{}).map(k=>LOG_LABEL[k]||k),...Object.values(r.changes||{}).flatMap(c=>[c&&c.old,c&&c.new])].join(' ').toLowerCase();if(!hay.includes(q))return false;}
+    return true;});
+  $('logCount').textContent=rows.length+(logMore?'+':'');$('lMore').hidden=!logMore;
+  const lbl={INSERT:'Added',UPDATE:'Edited',DELETE:'Deleted'};
+  $('logBody').innerHTML=rows.length?rows.map(r=>`<tr><td class="nw">${esc(logWhen(r.at))}</td><td class="nw" title="${esc(r.user_email||'')}">${esc(logWho(r))}</td><td><span class="act ${esc(r.action)}">${lbl[r.action]||esc(r.action)}</span></td><td>${esc(r.client_name||'')}${r.crm?` <span class="muted">${esc(r.crm)}</span>`:''}</td><td>${logChanges(r)}</td></tr>`).join('')
+    :'<tr><td colspan="5" class="muted">No changes match these filters.</td></tr>';
+}
+['lSearch','lAction','lUser','lFrom','lTo'].forEach(id=>{$(id).addEventListener('input',renderLog);$(id).addEventListener('change',renderLog);});
+$('lRefresh').onclick=()=>logLoad(false);$('lMore').onclick=()=>logLoad(true);
 ['fSearch','fOpen'].forEach(id=>{$(id).addEventListener('input',renderRegister);$(id).addEventListener('change',renderRegister);});
 $('btnSave').onclick=save;
 $('btnExport').onclick=e=>exportExcel(e.currentTarget);
@@ -860,8 +931,9 @@ function initHeader(){
     $(el).textContent=cd+' days';if(cd<=21)b.classList.add('crit');b.title=(b.title?b.title+' · ':'')+workdays(today,dl)+' working days left';};
   setDL('ciDays','dlInternal',INTERNAL);setDL('csDays','dlStat',STATUTORY);
 }
-function showPage(p){document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.page===p));document.querySelectorAll('.page').forEach(s=>s.hidden=s.id!=='page-'+p);
+function showPage(p){if(p==='log'&&!IS_ADMIN)p='dash';document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.page===p));document.querySelectorAll('.page').forEach(s=>s.hidden=s.id!=='page-'+p);
   if(p==='reg')$('scrollTopInner').style.width=$('tbl').scrollWidth+'px';
+  if(p==='log')logLoad(false);
 }
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>showPage(t.dataset.page)));
 document.addEventListener('click',()=>document.querySelectorAll('.ms.open').forEach(m=>m.classList.remove('open')));
@@ -875,7 +947,7 @@ initHeader();initFilters();render();
 // The portal and this dashboard share the address clowws-byte.github.io, so the portal's stored
 // sign-in is read here. Role comes from CCTaxLab: admins (is_admin) may delete; all approved staff may edit.
 let sb=null,me=null,loadedOnce=false;
-function gate(html){$('gBody').innerHTML=html;$('gate').hidden=false;$('acct').hidden=true;}
+function gate(html){$('gBody').innerHTML=html;$('gate').hidden=false;$('acct').hidden=true;$('tabLog').hidden=true;}
 function showSignIn(msg){gate(`<h2 id="gTitle">Sign in through CCTaxLab</h2>
   <p>The June FYE 2026 Pipeline uses your CCTaxLab account. Sign in to the portal, then open the pipeline again.</p>
   ${msg?`<p class="gerr" role="alert">${esc(msg)}</p>`:''}
@@ -886,6 +958,8 @@ function showPending(email){gate(`<h2 id="gTitle">Account not approved</h2>
 function applyRole(){
   $('acct').innerHTML=`<span>Signed in as <b>${esc(me.name||me.email||'')}</b></span><span class="role ${IS_ADMIN?'admin':''}">${IS_ADMIN?'Admin':'Staff'}</span><a href="${esc(PIPE_CONFIG.portalUrl)}">CCTaxLab</a>`;
   $('acct').hidden=false;$('gate').hidden=true;
+  $('tabLog').hidden=!IS_ADMIN;
+  if(!IS_ADMIN){logRows=[];logLoaded=false;$('logBody').innerHTML='';if(!$('page-log').hidden)showPage('dash');}
   renderRegister();
   if(!loadedOnce){loadedOnce=true;cloudLoad();}
 }
