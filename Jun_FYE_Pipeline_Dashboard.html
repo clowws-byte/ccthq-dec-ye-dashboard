@@ -330,6 +330,8 @@
       <div id="msStage"></div>
       <div id="msStatus"></div>
       <div id="msDiff"></div>
+      <div id="msAudit"></div>
+      <div id="msAccRec"></div>
       <label><input type="checkbox" id="fOpen"> Not yet filed only</label>
       <input type="text" id="fSearch" placeholder="Search client / CRM / group / PIC…" style="min-width:220px">
     </div>
@@ -501,7 +503,9 @@ $('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();})
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
 
 /* ---------- filters ---------- */
-const filterState={reviewer:new Set(),pic:new Set(),stage:new Set(),cstatus:new Set(),diff:new Set()};
+const filterState={reviewer:new Set(),pic:new Set(),stage:new Set(),cstatus:new Set(),diff:new Set(),audit:new Set(),accRec:new Set()};
+const NOAUDIT='__none', NOACC='__none';
+const accKey=r=>{const v=String(r.accRec||'').trim();return v?v.slice(0,7):NOACC;};   // YYYY-MM, or not received
 function filtered(){
   const q=$('fSearch').value.toLowerCase().trim(),open=$('fOpen').checked,fs=filterState;
   return data.filter(r=>{
@@ -510,6 +514,8 @@ function filtered(){
     if(fs.stage.size&&!fs.stage.has(String(r.stageNo)))return false;
     if(fs.cstatus.size&&!fs.cstatus.has(r.cstatus))return false;
     if(fs.diff.size&&!fs.diff.has(r.diff))return false;
+    if(fs.audit.size&&!fs.audit.has(r.audit||NOAUDIT))return false;
+    if(fs.accRec.size&&!fs.accRec.has(accKey(r))&&!(fs.accRec.has('__any')&&accKey(r)!==NOACC))return false;
     if(open&&isFiled(r))return false;
     if(q){const blob=(r.name+' '+r.crm+' '+r.group+' '+r.pic+' '+r.reviewer).toLowerCase();if(!blob.includes(q))return false;}
     return true;
@@ -535,6 +541,10 @@ function initFilters(){
   makeMS('msStage','Stage',[...STAGES.map(s=>({v:s.no,t:s.no+' '+s.label})),{v:0,t:'Not set'}],filterState.stage,renderRegister);
   makeMS('msStatus','Client status',unionList(['ACTIVE','BACKLOG'],'cstatus').map(v=>({v,t:v})),filterState.cstatus,renderRegister);
   makeMS('msDiff','Difficulty',unionList(DIFFS,'diff').map(v=>({v,t:v})),filterState.diff,renderRegister);
+  makeMS('msAudit','Audit status (ProB)',[...unionList(AUDIT_OPTS,'audit').filter(Boolean).map(v=>({v,t:v})),{v:NOAUDIT,t:'(No ProB record)'}],filterState.audit,renderRegister);
+  const months=[...new Set(data.map(accKey).filter(k=>k!==NOACC))].sort().reverse();
+  makeMS('msAccRec','Acc. received',[{v:'__any',t:'Received (any date)'},{v:NOACC,t:'Not received'},
+    ...months.map(m=>({v:m,t:new Date(m+'-01T00:00:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'})}))],filterState.accRec,renderRegister);
   makeMS('msTeamScope','Status',unionList(CSTATUS_OPTS,'cstatus').map(v=>({v,t:v})),teamScope,renderTeam);
 }
 
