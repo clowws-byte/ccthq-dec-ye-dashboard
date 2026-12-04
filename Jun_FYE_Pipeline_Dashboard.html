@@ -362,7 +362,7 @@
         <tbody id="tbody"></tbody>
       </table>
     </div>
-    <div class="hint" style="margin-top:8px">Reviewer and PIC: pick a name or type a new one, then click <b>Save</b> — the new name is kept in the list and filters. Changes are shared with the whole team when you click <b>Save</b>; only CCTaxLab admins can delete clients. Choosing <b>WIP</b> records today as the WIP start date and the day count runs until the case is moved to <b>Draft Sent</b> (moving back before WIP resets it). Difficulty, Group, Auditor In Charge, Audit Status and Acc. Received are read-only (from the master / ProB). Choosing <b>Submitted</b> or <b>MITRS Submitted</b> fills today's date in the matching date column if it is blank; you can change it. Audit fields come from ProB and stay read-only unless the row is unlocked.</div>
+    <div class="hint" style="margin-top:8px">Reviewer and PIC: pick a name or type a new one, then click <b>Save</b> — the new name is kept in the list and filters. Changes are shared with the whole team when you click <b>Save</b>; only CCTaxLab admins can delete clients. Choosing <b>WIP</b> records today as the WIP start date and the day count runs until the case is moved to <b>Draft Sent</b> (moving back before WIP resets it). Difficulty, Group, Auditor In Charge, Audit Status and Acc. Received are read-only (from the master / ProB). Choosing <b>Submitted</b> or <b>MITRS Submitted</b> fills today's date in the matching date column if it is blank; you can change it. Audit fields come from ProB and stay read-only unless the row is unlocked. When <b>Acc. Received</b> has a date and <b>Audit Status (ProB)</b> is <b>02. Not Yet Start</b>, a Tax Status of <b>Nth Received</b> (or blank) moves to <b>Not Yet Start</b> automatically; cases already at WIP or later are not changed.</div>
   </div>
   </section>
 </div>
@@ -423,9 +423,18 @@ function normalize(arr){
     r.cstatus=r.cstatus.toUpperCase().trim();
     NUMFIELDS.forEach(k=>{r[k]=r[k]===''||r[k]==null?'':(+String(r[k]).replace(/,/g,'')||0);});
     r.no=r.no===''||r.no==null?'':+r.no||r.no;
+    if(autoTax(r))r._dirty=true;
     deriveStage(r);
   });
   return arr;
+}
+// Accounts received from ProB but audit not yet started → tax moves from Nth Received (or blank) to Not Yet Start.
+// Never moves a case backwards from WIP or later.
+const AUTO_TAX_FROM='Nth Received', AUTO_TAX_TO='Not Yet Start';
+const auditNotStarted=a=>/^\s*(0?2\.?\s*)?not\s+yet\s+start(ed)?\s*$/i.test(a||'');
+function autoTax(r){
+  if(String(r.accRec||'').trim()&&auditNotStarted(r.audit)&&(!r.tax||r.tax===AUTO_TAX_FROM)){r.tax=AUTO_TAX_TO;return true;}
+  return false;
 }
 function deriveStage(r){const no=TAX_TO_STAGE[r.tax]||0;r.stageNo=no;r.stage=no?stageByNo[no].label:'Not set';}
 const DB_MAP={_id:'uid',no:'no',crm:'crm',name:'name',group:'grp',cstatus:'cstatus',backlog:'backlog',diff:'diff',reviewer:'reviewer',pic:'pic',picFill:'pic_fill',tax:'tax',
@@ -447,7 +456,10 @@ async function cloudLoad(){
   const {data:rows,error}=await sb.from('jun_fye_cases').select('*').order('no',{ascending:true,nullsFirst:false});
   if(error){setSync('Load failed',true);modal({title:'Could not load cases',msg:error.message,buttons:[{t:'OK'}]});return;}
   data=normalize(rows.map(dbToApp));deletedIds=[];
-  initFilters();render();markSaved();setSync('Synced · '+rows.length+' cases');
+  const auto=data.filter(r=>r._dirty).length;
+  initFilters();render();
+  if(auto){markUnsaved();setSync('Synced · '+rows.length+' cases · '+auto+' set to Not Yet Start (Acc. received) — click Save');}
+  else{markSaved();setSync('Synced · '+rows.length+' cases');}
 }
 async function save(){
   if(saving||!sb)return;
@@ -647,6 +659,7 @@ $('tbody').addEventListener('change',e=>{
   const el=e.target.closest('select,input');if(!el)return;const r=recById(el.dataset.id);if(!r)return;
   const k=el.dataset.k;r[k]=el.classList.contains('nameinp')?el.value.replace(/\s+/g,' ').trim():el.value;
   if(k==='pic'||k==='reviewer')fillNameLists();
+  if((k==='audit'||k==='accRec')&&autoTax(r))deriveStage(r);
   if(k==='tax'){deriveStage(r);const t=iso(new Date()),s=r.stageNo;
     if(s===6&&!r.taxDate)r.taxDate=t;if(s===7&&!r.mitrsDate)r.mitrsDate=t;
     if(s===3&&!r.wipDate)r.wipDate=t;                       // WIP chosen: start the clock
@@ -816,7 +829,7 @@ $('fileImport').onchange=async e=>{const f=e.target.files[0];if(!f)return;
   try{const nd=/\.csv$/i.test(f.name)?parseCSV(await f.text()):await importExcel(f);if(!nd.length)throw new Error('No client rows found');
     const byCrm={};data.forEach(r=>{if(r.crm)byCrm[r.crm]=r;});let upd=0,add=0;
     normalize(nd).forEach(o=>{const cur=o.crm&&byCrm[o.crm];
-      if(cur){Object.keys(o).forEach(k=>{if(k==='_id'||k==='isNew')return;if((k==='wipDate'||k==='draftDate')&&!o[k])return;cur[k]=o[k];});deriveStage(cur);cur._dirty=true;upd++;}
+      if(cur){Object.keys(o).forEach(k=>{if(k==='_id'||k==='isNew')return;if((k==='wipDate'||k==='draftDate')&&!o[k])return;cur[k]=o[k];});autoTax(cur);deriveStage(cur);cur._dirty=true;upd++;}
       else{o._id=newId();o.isNew=true;o._dirty=true;data.push(o);add++;}});
     initFilters();render();markUnsaved();
     modal({title:'Import ready',msg:upd+' clients updated and '+add+' added from '+f.name+'. Click Save to share the changes with the team. Clients not in the file are left as they are.',buttons:[{t:'OK',cls:'primary'}]});}
