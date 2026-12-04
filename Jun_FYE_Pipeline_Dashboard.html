@@ -362,7 +362,7 @@
         <tbody id="tbody"></tbody>
       </table>
     </div>
-    <div class="hint" style="margin-top:8px">Reviewer and PIC: pick a name or type a new one, then click <b>Save</b> — the new name is kept in the list and filters. Changes are shared with the whole team when you click <b>Save</b>; only CCTaxLab admins can delete clients. Choosing <b>WIP</b> records today as the WIP start date and the day count runs until the case is moved to <b>Draft Sent</b> (moving back before WIP resets it). Difficulty, Group, Auditor In Charge, Audit Status and Acc. Received are read-only (from the master / ProB). Choosing <b>Submitted</b> or <b>MITRS Submitted</b> fills today's date in the matching date column if it is blank; you can change it. Audit fields come from ProB and stay read-only unless the row is unlocked. When <b>Acc. Received</b> has a date and <b>Audit Status (ProB)</b> is <b>02. Not Yet Start</b>, a Tax Status of <b>Nth Received</b> (or blank) moves to <b>Not Yet Start</b> automatically; cases already at WIP or later are not changed.</div>
+    <div class="hint" style="margin-top:8px">Reviewer and PIC: pick a name or type a new one, then click <b>Save</b> — the new name is kept in the list and filters. Changes are shared with the whole team when you click <b>Save</b>; only CCTaxLab admins can delete clients. Choosing <b>WIP</b> records today as the WIP start date and the day count runs until the case is moved to <b>Draft Sent</b> (moving back before WIP resets it). Difficulty, Group, Auditor In Charge, Audit Status and Acc. Received are read-only (from the master / ProB). Choosing <b>Submitted</b> or <b>MITRS Submitted</b> fills today's date in the matching date column if it is blank; you can change it. Audit fields come from ProB and stay read-only unless the row is unlocked. When <b>Acc. Received</b> has a date and <b>Audit Status (ProB)</b> is <b>02. Not Yet Start</b>, Tax Status moves to <b>Not Yet Start</b> automatically — except when it is already <b>WIP</b>, <b>In Review</b>, <b>Draft Sent</b>, <b>Submitted</b>, <b>MITRS Submitted</b> or <b>EOT</b>.</div>
   </div>
   </section>
 </div>
@@ -428,12 +428,13 @@ function normalize(arr){
   });
   return arr;
 }
-// Accounts received from ProB but audit not yet started → tax moves from Nth Received (or blank) to Not Yet Start.
-// Never moves a case backwards from WIP or later.
-const AUTO_TAX_FROM='Nth Received', AUTO_TAX_TO='Not Yet Start';
+// Accounts received from ProB but audit not yet started → Tax Status becomes Not Yet Start,
+// unless the case is already at WIP, In Review, Draft Sent, Submitted, MITRS Submitted or EOT.
+const AUTO_TAX_TO='Not Yet Start';
+const AUTO_TAX_KEEP=['WIP','In Review','Draft Sent','Submitted','MITRS Submitted','EOT'].map(x=>x.toUpperCase());
 const auditNotStarted=a=>/^\s*(0?2\.?\s*)?not\s+yet\s+start(ed)?\s*$/i.test(a||'');
 function autoTax(r){
-  if(String(r.accRec||'').trim()&&auditNotStarted(r.audit)&&(!r.tax||r.tax===AUTO_TAX_FROM)){r.tax=AUTO_TAX_TO;return true;}
+  if(String(r.accRec||'').trim()&&auditNotStarted(r.audit)&&r.tax!==AUTO_TAX_TO&&!AUTO_TAX_KEEP.includes(String(r.tax||'').trim().toUpperCase())){r.tax=AUTO_TAX_TO;return true;}
   return false;
 }
 function deriveStage(r){const no=TAX_TO_STAGE[r.tax]||0;r.stageNo=no;r.stage=no?stageByNo[no].label:'Not set';}
