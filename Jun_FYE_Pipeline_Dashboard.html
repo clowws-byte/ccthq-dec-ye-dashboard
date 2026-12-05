@@ -249,6 +249,57 @@
 .wrap,footer{max-width:none}
 .wrap{padding:18px clamp(18px,2vw,40px)}
 .tablewrap{max-height:max(600px,calc(100vh - 230px))}
+
+/* ===== Compact layout: smaller type and spacing so more fits on screen ===== */
+html{font-size:12px}
+header{padding:10px clamp(12px,2vw,24px) 12px;gap:10px}
+header h1{font-size:clamp(15px,1.5vw,19px)}
+header .eyebrow{font-size:10.5px;margin-bottom:2px}
+header .sub{font-size:11px;margin-top:2px}
+.hstripe{height:3px}
+.dl{padding:6px 12px;min-width:130px;border-radius:12px}
+.dl .lbl{font-size:10px}.dl .val{font-size:19px;margin:0}.dl .date{font-size:10.5px}.dl .meter{margin-top:4px;height:3px}
+.wrap{padding:10px clamp(10px,1.4vw,24px)}
+.toolbar{padding:6px 10px;gap:6px;margin-bottom:8px;border-radius:12px}
+.toolbar select,.toolbar input[type=text]{padding:4px 7px;font-size:12px;border-radius:7px}
+.toolbar label{font-size:11px}
+.btn{padding:4px 10px;font-size:12px;border-radius:8px}
+.ms-btn{padding:4px 8px;font-size:12px;min-width:100px}
+.ms-panel label{font-size:11.5px}
+.tabs{padding:3px;border-radius:11px}
+.tab{padding:5px 12px;font-size:12px;border-radius:8px}
+.pagehead{margin:8px 0 6px!important}
+.pgttl{font-size:16px}.pgsub{font-size:11.5px;margin-top:1px}
+.recon{font-size:11px;padding:3px 10px}
+.card{padding:10px 14px;margin-bottom:10px;border-radius:12px}
+.card h3{font-size:13px;margin-bottom:8px}
+.hero{grid-template-columns:minmax(150px,190px) minmax(0,1fr);gap:16px}
+.ringbox{max-width:180px}
+.ringv{font-size:clamp(24px,2.6vw,32px)}.ringl{font-size:11px;margin-top:2px}.rings{font-size:10.5px}
+.metrics{gap:8px;margin:0 0 10px}
+.metric{padding:8px 11px;border-radius:10px}
+.metric .mv{font-size:20px}.metric .ml{font-size:11.5px;margin-top:2px}.metric .ms2{font-size:10.5px}.metric .mbar{margin-top:6px;height:3px}
+.progress-outer{height:10px}
+.legend,.stagekey{font-size:11px;gap:4px 12px;margin-top:6px}
+.mtbl{font-size:12px}
+.mtbl th{font-size:11px;padding:5px 8px}
+.mtbl td{padding:4px 8px}
+.pf i{width:36px;height:5px}
+.namenote{font-size:11.5px!important;padding:5px 10px!important;margin:2px 0 6px!important}
+.hint,.muted{font-size:10.5px}
+#tbl{font-size:11.5px}
+#tbl th{font-size:10.5px;padding:5px 6px;line-height:1.2}
+#tbl td{font-size:11.5px;padding:3px 6px;vertical-align:middle;white-space:nowrap}
+td select,td input[type=date],td input.nameinp{padding:2px 4px;font-size:11px;border-radius:6px;max-width:130px}
+td input.nameinp{width:105px}
+td input[type=date]{width:112px}
+.spill{padding:1px 7px 1px 6px;font-size:10.5px;gap:4px}
+.dpill{padding:1px 6px;font-size:10.5px}
+.rowbtn{padding:1px 5px;font-size:11px}
+.tablewrap{max-height:max(520px,calc(100vh - 190px));border-radius:12px}
+#logTbl{font-size:11.5px}#logTbl th{font-size:10.5px;padding:5px 7px}#logTbl td{padding:4px 7px}
+footer{padding:4px 18px 16px;font-size:10.5px}
+body.present .metric .mv{font-size:24px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -355,23 +406,28 @@
         <thead><tr>
           <th data-k="no" class="right">No.</th>
           <th data-k="crm">CRM</th>
-          <th data-k="name" style="min-width:240px">Client</th>
+          <th data-k="name" style="min-width:200px">Client Name</th>
+          <th data-k="group">Group</th>
+          <th data-k="pic">Allocated PIC</th>
           <th data-k="reviewer">Reviewer</th>
-          <th data-k="pic">PIC</th>
           <th data-k="tax">Tax Status</th>
           <th data-k="stageNo">Pipeline Stage</th>
           <th data-k="wipDate">WIP Start</th>
           <th data-k="wipDays" class="right">Days WIP → Draft Sent</th>
-          <th data-k="taxDate">Tax Submission</th>
-          <th data-k="mitrsDate">MITRS Submission</th>
-          <th data-k="eotDate">EOT Date</th>
+          <th data-k="taxDate">Tax Submission Date</th>
+          <th data-k="mitrsDate">MITRS Submission Date</th>
+          <th data-k="eotDate">EOT Date (If any)</th>
+          <th data-k="invNo">Inv No.</th>
+          <th data-k="invAmt" class="right">Inv Amt</th>
           <th data-k="cstatus">Client Status</th>
-          <th data-k="backlog">Backlog Yr</th>
+          <th data-k="backlog">Backlog Year</th>
           <th data-k="diff">Difficulty</th>
-          <th data-k="group">Group</th>
-          <th data-k="auditor">Auditor In Charge</th>
           <th data-k="audit">Audit Status (ProB)</th>
-          <th data-k="accRec">Acc. Received</th>
+          <th data-k="accRec">Acc. Received (ProB)</th>
+          <th data-k="auditor">Auditor In Charge (CCT Master)</th>
+          <th data-k="branch">Audit Branch (ProB)</th>
+          <th data-k="amgr">Audit Manager (ProB)</th>
+          <th data-k="apic">Audit PIC (ProB)</th>
           <th data-k="fees" class="right">2025 Form C Fee</th>
           <th class="nosort">Actions</th>
         </tr></thead>
@@ -404,7 +460,7 @@
   </div>
   </section>
 </div>
-<footer>Source: Final_HQ_June FYE_2026.xlsx (Sheet2, 164 clients). Original Tax Status "OUTSTANDING" is shown as Nth Received; "REVIEW" as In Review. Cases are stored in CCTaxLab (Supabase) and shared by the whole team; only approved CCTaxLab staff can open them. Export Excel gives the same layout as the master workbook (Sheet2, same 20 columns); Import Excel updates clients by CRM.</footer>
+<footer>Source: Final_HQ_June FYE_2026.xlsx (Sheet2, 164 clients). Original Tax Status "OUTSTANDING" is shown as Nth Received; "REVIEW" as In Review. Cases are stored in CCTaxLab (Supabase) and shared by the whole team; only approved CCTaxLab staff can open them. Export Excel gives the same layout as the master workbook (Sheet2 columns in the register order, plus Inv No. and Inv Amt); Import Excel updates clients by CRM.</footer>
 
 <datalist id="dlReviewer"></datalist><datalist id="dlPic"></datalist>
 <div class="modal" id="modal"><div class="mbox">
@@ -436,7 +492,7 @@ const REVIEWERS=["Lim Choon Sieng","Lim Wen Zhe / Lee Fai Ein","TP"];
 const CSTATUS_OPTS=["ACTIVE","BACKLOG","TO TERMINATE","TERMINATED","STRIKE-OFF","DISSOLVED","TRANSFERRED","WINDING UP"];
 const DIFFS=["Easy","Moderate","Difficult","Complex"];
 const AUDIT_OPTS=["01. Account Not Received","02. Not Yet Start","03. WIP","04. Manager Review","05. Partner review","06. Final Draft Report"];
-const NUMFIELDS=["fees"];
+const NUMFIELDS=["fees","invAmt"];
 const DATEFIELDS=["taxDate","mitrsDate","eotDate","accRec"];
 const KEY="junfye2026_pipeline_v1", NKEY="junfye2026_names_v2";
 const INTERNAL=new Date(2027,1,15), STATUTORY=new Date(2027,1,28);
@@ -457,7 +513,7 @@ function normalize(arr){
   arr.forEach((r,i)=>{
     if(!r._id)r._id='r'+(i+1)+'_'+Math.random().toString(36).slice(2,6);
     if(r.isNew===undefined)r.isNew=false;
-    ['picFill','wipDate','draftDate','crm','name','group','cstatus','backlog','diff','reviewer','pic','tax','taxDate','mitrsDate','eotDate','audit','accRec','auditor','branch','amgr','apic'].forEach(k=>{r[k]=r[k]==null?'':String(r[k]);});
+    ['picFill','wipDate','draftDate','crm','name','group','cstatus','backlog','diff','reviewer','pic','tax','taxDate','mitrsDate','eotDate','audit','accRec','auditor','branch','amgr','apic','invNo'].forEach(k=>{r[k]=r[k]==null?'':String(r[k]);});
     r.cstatus=r.cstatus.toUpperCase().trim();
     NUMFIELDS.forEach(k=>{r[k]=r[k]===''||r[k]==null?'':(+String(r[k]).replace(/,/g,'')||0);});
     r.no=r.no===''||r.no==null?'':+r.no||r.no;
@@ -477,12 +533,14 @@ function autoTax(r){
 }
 function deriveStage(r){const no=TAX_TO_STAGE[r.tax]||0;r.stageNo=no;r.stage=no?stageByNo[no].label:'Not set';}
 const DB_MAP={_id:'uid',no:'no',crm:'crm',name:'name',group:'grp',cstatus:'cstatus',backlog:'backlog',diff:'diff',reviewer:'reviewer',pic:'pic',picFill:'pic_fill',tax:'tax',
-  taxDate:'tax_date',mitrsDate:'mitrs_date',eotDate:'eot_date',wipDate:'wip_date',draftDate:'draft_date',audit:'audit',accRec:'acc_rec',auditor:'auditor',branch:'branch',amgr:'amgr',apic:'apic',fees:'fees'};
+  taxDate:'tax_date',mitrsDate:'mitrs_date',eotDate:'eot_date',wipDate:'wip_date',draftDate:'draft_date',audit:'audit',accRec:'acc_rec',auditor:'auditor',branch:'branch',amgr:'amgr',apic:'apic',fees:'fees',invNo:'inv_no',invAmt:'inv_amt'};
+// Inv No./Inv Amt are saved only once the inv_no / inv_amt columns exist in jun_fye_cases
+let HAS_INV=false;
 const DB_DATES=['taxDate','mitrsDate','eotDate','wipDate','draftDate','accRec'];
-function dbToApp(row){const r={};for(const k in DB_MAP){const v=row[DB_MAP[k]];r[k]=v==null?'':v;}r.fees=row.fees==null?'':+row.fees;r.no=row.no==null?'':row.no;return r;}
-function appToDb(r){const o={};for(const k in DB_MAP){let v=r[k];
+function dbToApp(row){const r={};for(const k in DB_MAP){const v=row[DB_MAP[k]];r[k]=v==null?'':v;}r.fees=row.fees==null?'':+row.fees;r.invAmt=row.inv_amt==null?'':+row.inv_amt;r.no=row.no==null?'':row.no;return r;}
+function appToDb(r){const o={};for(const k in DB_MAP){if(!HAS_INV&&(k==='invNo'||k==='invAmt'))continue;let v=r[k];
   if(DB_DATES.includes(k))v=v?String(v).slice(0,10):null;
-  else if(k==='fees')v=v===''||v==null?null:+v;
+  else if(k==='fees'||k==='invAmt')v=v===''||v==null?null:+v;
   else if(k==='no')v=v===''||v==null||isNaN(+v)?null:+v;
   else v=v==null?'':String(v);
   o[DB_MAP[k]]=v;}return o;}
@@ -494,6 +552,7 @@ async function cloudLoad(){
   setSync('Loading…');
   const {data:rows,error}=await sb.from('jun_fye_cases').select('*').order('no',{ascending:true,nullsFirst:false});
   if(error){setSync('Load failed',true);modal({title:'Could not load cases',msg:error.message,buttons:[{t:'OK'}]});return;}
+  HAS_INV=rows.length?('inv_no' in rows[0]&&'inv_amt' in rows[0]):HAS_INV;
   data=normalize(rows.map(dbToApp));deletedIds=[];
   const auto=data.filter(r=>r._dirty).length;
   initFilters();render();
@@ -677,20 +736,27 @@ function wipDays(r){if(!r.wipDate)return null;return daysBetween(r.wipDate,r.dra
 function gWipDays(r){const d=wipDays(r);if(d==null)return `<td class="right"><span class="muted" title="${r.stageNo>=3&&r.stageNo<=5?'No WIP start recorded':''}">—</span></td>`;
   return r.draftDate?`<td class="right nw" title="WIP ${esc(dmy(r.wipDate))} → Draft Sent ${esc(dmy(r.draftDate))}"><span class="dpill done">${d} day${d===1?'':'s'}</span></td>`
     :`<td class="right nw" title="Running since ${esc(dmy(r.wipDate))}"><span class="dpill run">${d} day${d===1?'':'s'} · running</span></td>`;}
+const INV_OFF='Inv No. / Inv Amt can be saved once the inv_no and inv_amt columns are added to the database';
+function gInvNo(r){if(!HAS_INV)return `<td class="nw lockc" title="${INV_OFF}"><span class="muted">—</span></td>`;
+  return `<td class="ed" contenteditable="true" data-id="${r._id}" data-k="invNo">${esc(r.invNo)}</td>`;}
+function gInvAmt(r){if(!HAS_INV)return `<td class="right lockc" title="${INV_OFF}"><span class="muted">—</span></td>`;
+  return `<td class="ed num right" contenteditable="true" data-id="${r._id}" data-k="invAmt">${r.invAmt===''?'':fmt(r.invAmt)}</td>`;}
 function renderRegister(){
   data.forEach(r=>{const d=wipDays(r);r.wipDays=d==null?-1:d;});
   const rows=filtered();$('rowCount').textContent=rows.length;
   $('tbody').innerHTML=rows.map(r=>{const sc=stageByNo[r.stageNo];
     return `<tr class="${r.isNew?'newrow':''} ${r.unlocked?'unlocked':''}">
       ${gText(r,'no','right muted')}${gText(r,'crm','muted')}${gText(r,'name')}
-      ${gName(r,'reviewer')}${gName(r,'pic')}
+      ${lockedMaster(r)?gLock(r,'group'):gText(r,'group')}
+      ${gName(r,'pic')}${gName(r,'reviewer')}
       <td><select class="taxsel" data-id="${r._id}" data-k="tax" style="color:${sc?'#0f172a':'#64748b'}">${optStr(TAX_OPTIONS,r.tax)}</select></td>
       <td class="stage-cell"><span class="spill" style="background:${(sc?sc.hex:UNSET_HEX)}1f;border-color:${(sc?sc.hex:UNSET_HEX)}66"><span class="sdot" style="background:${sc?sc.hex:UNSET_HEX}"></span>${sc?sc.no+' '+sc.label:'Not set'}</span></td>
       <td class="nw">${r.wipDate?esc(dmy(r.wipDate)):'<span class="muted">—</span>'}</td>${gWipDays(r)}
       ${gDate(r,'taxDate',true)}${gDate(r,'mitrsDate',true)}${gDate(r,'eotDate',true)}
+      ${gInvNo(r)}${gInvAmt(r)}
       ${gSel(r,'cstatus',CSTATUS_OPTS)}${gText(r,'backlog')}
-      ${lockedMaster(r)?gLock(r,'diff')+gLock(r,'group')+gLock(r,'auditor')+gLock(r,'audit')+gLock(r,'accRec',true)
-        :gSel(r,'diff',DIFFS)+gText(r,'group')+gText(r,'auditor')+gSel(r,'audit',AUDIT_OPTS)+gDate(r,'accRec')}
+      ${lockedMaster(r)?gLock(r,'diff')+gLock(r,'audit')+gLock(r,'accRec',true)+gLock(r,'auditor')+gLock(r,'branch')+gLock(r,'amgr')+gLock(r,'apic')
+        :gSel(r,'diff',DIFFS)+gSel(r,'audit',AUDIT_OPTS)+gDate(r,'accRec')+gText(r,'auditor')+gText(r,'branch')+gText(r,'amgr')+gText(r,'apic')}
       ${editable(r)?`<td class="ed num right" contenteditable="true" data-id="${r._id}" data-k="fees">${r.fees===''?'':r.fees}</td>`:`<td class="right">${r.fees!==''?fmt(r.fees):'<span class="muted">—</span>'}</td>`}
       <td class="actions"><button class="rowbtn edit" data-id="${r._id}" title="${r.unlocked?'Lock row':'Edit / unlock fields'}">${r.unlocked?'🔓':'✏️'}</button>${IS_ADMIN?`<button class="rowbtn del" data-id="${r._id}" title="Delete client (admin)">🗑️</button>`:''}</td>
     </tr>`;}).join('');
@@ -732,18 +798,20 @@ document.querySelectorAll('#tbl th[data-k]').forEach(th=>th.addEventListener('cl
 /* ---------- Excel export / import (same layout as Final_HQ_June FYE_2026.xlsx, Sheet2) ---------- */
 const XL_COLS=[
   {h:'No.',k:'no',w:4,t:'int'},
-  {h:'Allocated PIC',k:'pic',w:13},
-  {h:'Reviewer',k:'reviewer',w:12.44140625},
   {h:'CRM',k:'crm',w:7.33203125},
   {h:'Client Name',k:'name',w:45.33203125,nowrap:true},
   {h:'Group',k:'group',w:35.109375},
-  {h:'Client Status',k:'cstatus',w:12.21875},
-  {h:'Backlog Year',k:'backlog',w:12.77734375},
-  {h:'Difficulty',k:'diff',w:8.5546875},
+  {h:'Allocated PIC',k:'pic',w:13},
+  {h:'Reviewer',k:'reviewer',w:12.44140625},
   {h:'Tax Status',k:'tax',w:15},
   {h:'Tax Submission Date',k:'taxDate',w:19.88671875,t:'date'},
   {h:'MITRS Submission Date',k:'mitrsDate',w:24.109375,t:'date'},
   {h:'EOT Date (If any)',k:'eotDate',w:24.109375,t:'date'},
+  {h:'Inv No.',k:'invNo',w:14},
+  {h:'Inv Amt',k:'invAmt',w:14,t:'money'},
+  {h:'Client Status',k:'cstatus',w:12.21875},
+  {h:'Backlog Year',k:'backlog',w:12.77734375},
+  {h:'Difficulty',k:'diff',w:8.5546875},
   {h:'Audit Status (ProB)',k:'audit',w:22.33203125},
   {h:'Acc. Received (ProB)',k:'accRec',w:19.77734375,t:'date'},
   {h:'Auditor In Charge (CCT Master)',k:'auditor',w:20.109375},
@@ -842,8 +910,8 @@ async function importExcel(file){
 }
 
 /* ---------- CSV (import fallback) ---------- */
-const CSV_COLS=["no","crm","name","group","cstatus","backlog","diff","reviewer","pic","tax","taxDate","mitrsDate","eotDate","audit","accRec","auditor","branch","amgr","apic","fees"];
-const CSV_HEAD=["No.","CRM","Client Name","Group","Client Status","Backlog Year","Difficulty","Reviewer","Allocated PIC","Tax Status","Tax Submission Date","MITRS Submission Date","EOT Date (If any)","Audit Status (ProB)","Acc. Received (ProB)","Auditor In Charge (CCT Master)","Audit Branch (ProB)","Audit Manager (ProB)","Audit PIC (ProB)","2025 Form C Fees"];
+const CSV_COLS=["no","crm","name","group","pic","reviewer","tax","taxDate","mitrsDate","eotDate","invNo","invAmt","cstatus","backlog","diff","audit","accRec","auditor","branch","amgr","apic","fees"];
+const CSV_HEAD=["No.","CRM","Client Name","Group","Allocated PIC","Reviewer","Tax Status","Tax Submission Date","MITRS Submission Date","EOT Date (If any)","Inv No.","Inv Amt","Client Status","Backlog Year","Difficulty","Audit Status (ProB)","Acc. Received (ProB)","Auditor In Charge (CCT Master)","Audit Branch (ProB)","Audit Manager (ProB)","Audit PIC (ProB)","2025 Form C Fees"];
 function parseCSV(text){
   const rows=[];let i=0,f='',row=[],qt=false;
   while(i<text.length){const c=text[i];
@@ -864,7 +932,7 @@ function render(){renderDash();renderTeam();renderRegister();}
 /* ---------- log book (admin only; read access enforced by the database) ---------- */
 const LOG_LABEL={no:'No.',crm:'CRM',name:'Client',grp:'Group',cstatus:'Client Status',backlog:'Backlog Yr',diff:'Difficulty',reviewer:'Reviewer',pic:'PIC',pic_fill:'PIC colour',tax:'Tax Status',
   tax_date:'Tax Submission',mitrs_date:'MITRS Submission',eot_date:'EOT Date',wip_date:'WIP Start',draft_date:'Draft Sent date',audit:'Audit Status',acc_rec:'Acc. Received',auditor:'Auditor In Charge',
-  branch:'Branch',amgr:'Audit Manager',apic:'Audit PIC',fees:'2025 Form C Fee',uid:'ID'};
+  branch:'Branch',amgr:'Audit Manager',apic:'Audit PIC',fees:'2025 Form C Fee',inv_no:'Inv No.',inv_amt:'Inv Amt',uid:'ID'};
 const LOG_PAGE=500;let logRows=[],logLoaded=false,logBusy=false,logMore=false;
 const LOG_DATE_KEYS=['tax_date','mitrs_date','eot_date','wip_date','draft_date','acc_rec'];
 function logVal(k,v){if(v==null||v==='')return '<span class="muted">(blank)</span>';if(LOG_DATE_KEYS.includes(k))return esc(dmy(String(v).slice(0,10)));return esc(v);}
@@ -908,7 +976,7 @@ $('btnReset').onclick=()=>{if($('unsaved').style.display==='none')return cloudLo
 $('btnPresent').onclick=()=>document.body.classList.toggle('present');
 $('btnAdd').onclick=()=>{
   const nextNo=Math.max(0,...data.map(r=>+r.no||0))+1;
-  const r={_id:newId(),isNew:true,_dirty:true,no:nextNo,crm:'',name:'NEW CLIENT',group:'',cstatus:'ACTIVE',backlog:'',diff:'',reviewer:'',pic:'',tax:'Nth Received',taxDate:'',mitrsDate:'',eotDate:'',audit:'',accRec:'',auditor:'',branch:'',amgr:'',apic:'',fees:0};
+  const r={_id:newId(),isNew:true,_dirty:true,no:nextNo,crm:'',name:'NEW CLIENT',group:'',cstatus:'ACTIVE',backlog:'',diff:'',reviewer:'',pic:'',tax:'Nth Received',taxDate:'',mitrsDate:'',eotDate:'',audit:'',accRec:'',auditor:'',branch:'',amgr:'',apic:'',invNo:'',invAmt:'',fees:0};
   deriveStage(r);data.unshift(r);Object.values(filterState).forEach(s=>s.clear());$('fSearch').value='';$('fOpen').checked=false;
   initFilters();showPage('reg');render();markUnsaved();
   document.querySelector('.tablewrap').scrollTop=0;const c=document.querySelector(`td[data-id="${r._id}"][data-k="crm"]`);if(c)c.focus();
