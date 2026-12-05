@@ -300,6 +300,18 @@ td input[type=date]{width:112px}
 #logTbl{font-size:11.5px}#logTbl th{font-size:10.5px;padding:5px 7px}#logTbl td{padding:4px 7px}
 footer{padding:4px 18px 16px;font-size:10.5px}
 body.present .metric .mv{font-size:24px}
+
+/* ===== Freeze panes: No., CRM and Client Name stay put while scrolling right ===== */
+#tbl th:nth-child(-n+3),#tbl td:nth-child(-n+3){position:sticky;z-index:1;background:#fff}
+#tbl th:nth-child(-n+3){z-index:3;background:#f8f9fc}
+#tbl th:nth-child(1),#tbl td:nth-child(1){left:0}
+#tbl th:nth-child(2),#tbl td:nth-child(2){left:var(--fz2,0px)}
+#tbl th:nth-child(3),#tbl td:nth-child(3){left:var(--fz3,0px);box-shadow:inset -1px 0 0 var(--line),6px 0 8px -6px rgba(16,24,40,.18)}
+#tbl td:nth-child(3){max-width:300px;overflow:hidden;text-overflow:ellipsis}
+#tbl th:nth-child(3){min-width:180px!important}
+#tbl tbody tr:hover td:nth-child(-n+3){background:#f8faff}
+#tbl tr.newrow td:nth-child(-n+3){background:#f0fdf4}
+#tbl tr.unlocked td:nth-child(-n+3){background:#fffbeb}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -406,7 +418,7 @@ body.present .metric .mv{font-size:24px}
         <thead><tr>
           <th data-k="no" class="right">No.</th>
           <th data-k="crm">CRM</th>
-          <th data-k="name" style="min-width:200px">Client Name</th>
+          <th data-k="name">Client Name</th>
           <th data-k="group">Group</th>
           <th data-k="pic">Allocated PIC</th>
           <th data-k="reviewer">Reviewer</th>
@@ -725,7 +737,7 @@ function renderTeam(){
 /* ---------- register ---------- */
 const editable=r=>r.isNew||r.unlocked;
 function optStr(list,cur){const all=!cur||list.includes(cur)?list:[cur,...list];return `<option value=""></option>`+all.map(v=>`<option ${v===cur?'selected':''}>${esc(v)}</option>`).join('');}
-function gText(r,k,cls){if(editable(r))return `<td class="ed ${cls||''}" contenteditable="true" data-id="${r._id}" data-k="${k}">${esc(r[k])}</td>`;return `<td class="${cls||''}">${r[k]!==''?esc(r[k]):'<span class="muted">—</span>'}</td>`;}
+function gText(r,k,cls){if(editable(r))return `<td class="ed ${cls||''}" contenteditable="true" data-id="${r._id}" data-k="${k}">${esc(r[k])}</td>`;return `<td class="${cls||''}"${k==='name'&&r[k]?` title="${esc(r[k])}"`:''}>${r[k]!==''?esc(r[k]):'<span class="muted">—</span>'}</td>`;}
 function gSel(r,k,list){if(editable(r))return `<td><select data-id="${r._id}" data-k="${k}">${optStr(list,r[k])}</select></td>`;return `<td class="nw">${r[k]?esc(r[k]):'<span class="muted">—</span>'}</td>`;}
 function gName(r,k){return `<td><input type="text" class="nameinp" list="dl${k==='pic'?'Pic':'Reviewer'}" data-id="${r._id}" data-k="${k}" value="${esc(r[k])}" placeholder="type or pick"></td>`;}
 function gDate(r,k,always){if(always||editable(r))return `<td><input type="date" data-id="${r._id}" data-k="${k}" value="${esc(r[k])}"></td>`;return `<td class="nw">${r[k]?esc(dmy(r[k])):'<span class="muted">—</span>'}</td>`;}
@@ -761,7 +773,12 @@ function renderRegister(){
       <td class="actions"><button class="rowbtn edit" data-id="${r._id}" title="${r.unlocked?'Lock row':'Edit / unlock fields'}">${r.unlocked?'🔓':'✏️'}</button>${IS_ADMIN?`<button class="rowbtn del" data-id="${r._id}" title="Delete client (admin)">🗑️</button>`:''}</td>
     </tr>`;}).join('');
   $('scrollTopInner').style.width=$('tbl').scrollWidth+'px';
+  setFreeze();
 }
+// Freeze panes: work out where CRM and Client Name start so they stick right after No.
+function setFreeze(){const th=document.querySelectorAll('#tbl thead th');if(th.length<3||!th[0].offsetWidth)return;
+  const t=$('tbl');t.style.setProperty('--fz2',th[0].offsetWidth+'px');t.style.setProperty('--fz3',(th[0].offsetWidth+th[1].offsetWidth)+'px');}
+window.addEventListener('resize',()=>setFreeze());
 const recById=id=>data.find(d=>d._id===id);
 $('tbody').addEventListener('click',e=>{
   const btn=e.target.closest('.rowbtn');if(!btn)return;const r=recById(btn.dataset.id);if(!r)return;
@@ -1006,7 +1023,7 @@ function initHeader(){
   setDL('ciDays','dlInternal',INTERNAL);setDL('csDays','dlStat',STATUTORY);
 }
 function showPage(p){if(p==='log'&&!IS_ADMIN)p='dash';document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.page===p));document.querySelectorAll('.page').forEach(s=>s.hidden=s.id!=='page-'+p);
-  if(p==='reg')$('scrollTopInner').style.width=$('tbl').scrollWidth+'px';
+  if(p==='reg'){$('scrollTopInner').style.width=$('tbl').scrollWidth+'px';setFreeze();}
   if(p==='log')logLoad(false);
 }
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>showPage(t.dataset.page)));
