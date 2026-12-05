@@ -446,7 +446,7 @@ body.present .metric .mv{font-size:24px}
         <tbody id="tbody"></tbody>
       </table>
     </div>
-    <div class="hint" style="margin-top:8px">Reviewer and PIC: pick a name or type a new one (use the login name as per CCTaxLab), then click <b>Save</b> — the new name is kept in the list and filters. Changes are shared with the whole team when you click <b>Save</b>; only CCTaxLab admins can delete clients. Choosing <b>WIP</b> records today as the WIP start date and the day count runs until the case is moved to <b>Draft Sent</b> (moving back before WIP resets it). Difficulty, Group, Auditor In Charge, Audit Status and Acc. Received are read-only (from the master / ProB). Choosing <b>Submitted</b> or <b>MITRS Submitted</b> fills today's date in the matching date column if it is blank; you can change it. Audit fields come from ProB and stay read-only unless the row is unlocked. When <b>Acc. Received</b> has a date and <b>Audit Status (ProB)</b> is <b>02. Not Yet Start</b>, Tax Status moves to <b>Not Yet Start</b> automatically — except when it is already <b>WIP</b>, <b>In Review</b>, <b>Draft Sent</b>, <b>Submitted</b>, <b>MITRS Submitted</b> or <b>EOT</b>.</div>
+    <div class="hint" style="margin-top:8px">Reviewer and PIC: pick a name or type a new one (use the login name as per CCTaxLab), then click <b>Save</b> — the new name is kept in the list and filters. Changes are shared with the whole team when you click <b>Save</b>; only CCTaxLab admins can delete clients. Choosing <b>WIP</b> records today as the WIP start date and the day count runs until the case is moved to <b>Draft Sent</b> (moving back before WIP resets it). Difficulty, Group, Auditor In Charge, Audit Status and Acc. Received are read-only (from the master / ProB). Choosing <b>Submitted</b> or <b>MITRS Submitted</b> fills today's date in the matching date column if it is blank; you can change it. Audit fields come from ProB and stay read-only unless the row is unlocked. When Tax Status is still <b>Nth Received</b> and either <b>Acc. Received</b> has a date or <b>Audit Status (ProB)</b> is <b>02. Not Yet Start</b>, <b>03. WIP</b>, <b>04. Manager Review</b>, <b>05. Partner review</b>, <b>06. Final Draft Report</b> or <b>97. Audit report signed</b>, Tax Status moves to <b>Not Yet Start</b> automatically.</div>
   </div>
   </section>
 
@@ -503,7 +503,7 @@ const TAX_TO_STAGE=Object.fromEntries(STAGES.map(s=>[s.label,s.no]));
 const REVIEWERS=["Lim Choon Sieng","Lim Wen Zhe / Lee Fai Ein","TP"];
 const CSTATUS_OPTS=["ACTIVE","BACKLOG","TO TERMINATE","TERMINATED","STRIKE-OFF","DISSOLVED","TRANSFERRED","WINDING UP"];
 const DIFFS=["Easy","Moderate","Difficult","Complex"];
-const AUDIT_OPTS=["01. Account Not Received","02. Not Yet Start","03. WIP","04. Manager Review","05. Partner review","06. Final Draft Report"];
+const AUDIT_OPTS=["01. Account Not Received","02. Not Yet Start","03. WIP","04. Manager Review","05. Partner review","06. Final Draft Report","97. Audit report signed"];
 const NUMFIELDS=["fees","invAmt"];
 const DATEFIELDS=["taxDate","mitrsDate","eotDate","accRec"];
 const KEY="junfye2026_pipeline_v1", NKEY="junfye2026_names_v2";
@@ -534,13 +534,15 @@ function normalize(arr){
   });
   return arr;
 }
-// Accounts received from ProB but audit not yet started → Tax Status becomes Not Yet Start,
-// unless the case is already at WIP, In Review, Draft Sent, Submitted, MITRS Submitted or EOT.
-const AUTO_TAX_TO='Not Yet Start';
-const AUTO_TAX_KEEP=['WIP','In Review','Draft Sent','Submitted','MITRS Submitted','EOT'].map(x=>x.toUpperCase());
-const auditNotStarted=a=>/^\s*(0?2\.?\s*)?not\s+yet\s+start(ed)?\s*$/i.test(a||'');
+// Tax Status still at Nth Received moves to Not Yet Start when the accounts have come in:
+// Acc. Received has a date, OR Audit Status (ProB) is 02, 03, 04, 05, 06 or 97.
+// The same rule also runs in the database (trigger jun_fye_cases_auto_tax), so it applies even without Save.
+const AUTO_TAX_TO='Not Yet Start',AUTO_TAX_FROM='NTH RECEIVED';
+const AUTO_AUDIT_CODES=[2,3,4,5,6,97];
+const auditStarted=a=>{const t=String(a||'').trim();const m=t.match(/^0*(\d+)\s*\./);if(m)return AUTO_AUDIT_CODES.includes(+m[1]);return /^not\s+yet\s+start(ed)?$/i.test(t);};
 function autoTax(r){
-  if(String(r.accRec||'').trim()&&auditNotStarted(r.audit)&&r.tax!==AUTO_TAX_TO&&!AUTO_TAX_KEEP.includes(String(r.tax||'').trim().toUpperCase())){r.tax=AUTO_TAX_TO;return true;}
+  if(String(r.tax||'').trim().toUpperCase()!==AUTO_TAX_FROM)return false;
+  if(String(r.accRec||'').trim()||auditStarted(r.audit)){r.tax=AUTO_TAX_TO;return true;}
   return false;
 }
 function deriveStage(r){const no=TAX_TO_STAGE[r.tax]||0;r.stageNo=no;r.stage=no?stageByNo[no].label:'Not set';}
@@ -568,7 +570,7 @@ async function cloudLoad(){
   data=normalize(rows.map(dbToApp));deletedIds=[];
   const auto=data.filter(r=>r._dirty).length;
   initFilters();render();
-  if(auto){markUnsaved();setSync('Synced · '+rows.length+' cases · '+auto+' set to Not Yet Start (Acc. received) — click Save');}
+  if(auto){markUnsaved();setSync('Synced · '+rows.length+' cases · '+auto+' set to Not Yet Start (accounts received) — click Save');}
   else{markSaved();setSync('Synced · '+rows.length+' cases');}
 }
 async function save(){
